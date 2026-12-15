@@ -27,7 +27,6 @@ export default function CodeCompiler() {
   const [needsInteractiveInput, setNeedsInteractiveInput] = useState(false);
   const [detectedPrompts, setDetectedPrompts] = useState<string[]>([]);
   const { preferences, updatePreference } = useEditorPreferences();
-  const { preferences, updatePreference } = useEditorPreferences();
 
   const {
     selectedLanguage,
