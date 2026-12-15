@@ -24,6 +24,9 @@ export default function CodeCompiler() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const [execMeta, setExecMeta] = useState<{ time?: string | null; exitCode?: number | null } | null>(null);
+  const [needsInteractiveInput, setNeedsInteractiveInput] = useState(false);
+  const [detectedPrompts, setDetectedPrompts] = useState<string[]>([]);
+  const { preferences, updatePreference } = useEditorPreferences();
   const { preferences, updatePreference } = useEditorPreferences();
 
   const {
@@ -47,13 +50,23 @@ export default function CodeCompiler() {
   const isWebMode = selectedLanguage.id === 100 || selectedLanguage.extension === 'html';
   const isSqlMode = selectedLanguage.id === 82 || selectedLanguage.extension === 'sql';
 
-  const handleRunCode = async () => {
-    // HTML/CSS/JS runs strictly in the browser's sandboxed iframe (never via Piston)
-    if (isWebMode) {
-      toast.success('Live Preview updated');
-      return;
+  const detectInputPrompts = (src: string): string[] => {
+    const prompts: string[] = [];
+    const pyMatches = src.matchAll(/\binput\s*\(\s*(['"`])(.*?)\1\s*\)/g);
+    for (const m of pyMatches) {
+      if (m[2]) prompts.push(m[2]);
     }
+    return prompts;
+  };
 
+  const codeRequiresInput = (src: string): boolean => {
+    return /\b(input\s*\(|raw_input\s*\(|Scanner\b|BufferedReader\b|cin\s*>>|getline\s*\(|scanf\s*\(|gets\s*\(|Console\.ReadLine|readline\s*\()/i.test(
+      src
+    );
+  };
+
+  const executeWithInput = async (stdinValue: string) => {
+    setNeedsInteractiveInput(false);
     setIsLoading(true);
     setStdout('');
     setStderr('');
@@ -71,7 +84,7 @@ export default function CodeCompiler() {
         body: JSON.stringify({
           source_code: code,
           language_id: selectedLanguage.id,
-          stdin: input,
+          stdin: stdinValue,
         }),
       });
 
@@ -118,6 +131,23 @@ export default function CodeCompiler() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleRunCode = async () => {
+    // HTML/CSS/JS runs strictly in the browser's sandboxed iframe (never via Piston)
+    if (isWebMode) {
+      toast.success('Live Preview updated');
+      return;
+    }
+
+    if (codeRequiresInput(code) && !input.trim()) {
+      setDetectedPrompts(detectInputPrompts(code));
+      setNeedsInteractiveInput(true);
+      setActiveTab('stdout');
+      return;
+    }
+
+    await executeWithInput(input);
   };
 
   return (
@@ -188,6 +218,7 @@ export default function CodeCompiler() {
 
         {/* Main Resizable Split Pane (Draggable Divider) */}
         <ResizableSplitPane
+          hideModeSwitcher={true}
           leftTitle="Code Editor"
           rightTitle={isWebMode ? "Live Preview" : "Execution Output"}
           left={
@@ -202,33 +233,6 @@ export default function CodeCompiler() {
                     <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                       {selectedLanguage.name.replace(/\s*\(.*?\)/g, '').trim()}
                     </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      onClick={() => setIsDebugOpen(true)}
-                      variant="debug"
-                      size="sm"
-                      className="text-white font-semibold rounded-lg px-2.5 py-1 shadow-xs flex items-center gap-1 transition-all text-xs h-7.5 cursor-pointer"
-                    >
-                      <Bug size={12} />
-                      <span className="hidden sm:inline">Debug</span>
-                    </Button>
-
-                    <Button
-                      onClick={handleRunCode}
-                      disabled={isLoading}
-                      variant="success"
-                      size="sm"
-                      className="text-white font-semibold rounded-lg px-3 py-1 shadow-xs flex items-center gap-1.5 transition-all disabled:opacity-50 text-xs h-7.5 cursor-pointer"
-                    >
-                      {isLoading ? (
-                        <Loader2 size={12} className="animate-spin" />
-                      ) : (
-                        <Play size={12} fill="currentColor" />
-                      )}
-                      <span>Run</span>
-                    </Button>
                   </div>
                 </div>
 
@@ -255,29 +259,14 @@ export default function CodeCompiler() {
                   />
                 </div>
               </div>
-
-              {/* Input (stdin) - only for non-Web languages */}
-              {!isWebMode ? (
-                <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-                  <label htmlFor="input" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
-                    Standard Input (stdin)
-                  </label>
-                  <textarea
-                    id="input"
-                    rows={3}
-                    className="w-full p-3 text-sm font-mono border border-slate-300 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 transition resize-y"
-                    placeholder="Optional input passed to your program..."
-                    value={input}
-                    onChange={e => setInput(e.target.value)}
-                  />
-                </div>
-              ) : null}
             </div>
           }
           right={
             <div className="flex flex-col h-full pl-0 lg:pl-1">
               {isWebMode ? (
-                <WebPreview htmlCode={code} />
+                <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden h-[clamp(400px,calc(100vh-230px),820px)]">
+                  <WebPreview htmlCode={code} />
+                </div>
               ) : isSqlMode ? (
                 <SqlResultTable output={stdout} error={stderr} isLoading={isLoading} />
               ) : (
@@ -341,7 +330,46 @@ export default function CodeCompiler() {
                       ) : (
                         <div>
                           {activeTab === 'stdout' && (
-                            stdout ? (
+                            needsInteractiveInput ? (
+                              <div className="space-y-3">
+                                <div className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                                  Program is waiting for input (enter one value per line):
+                                </div>
+                                {detectedPrompts.length > 0 && (
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+                                    {detectedPrompts.map((p, idx) => (
+                                      <div key={idx}>Line {idx + 1}: {p}</div>
+                                    ))}
+                                  </div>
+                                )}
+                                <textarea
+                                  rows={3}
+                                  autoFocus
+                                  className="w-full p-2.5 text-xs font-mono border border-blue-400 dark:border-blue-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                  placeholder="Type inputs here (one per line)..."
+                                  value={input}
+                                  onChange={e => setInput(e.target.value)}
+                                />
+                                <div className="flex items-center gap-2">
+                                  <Button
+                                    onClick={() => executeWithInput(input)}
+                                    size="sm"
+                                    variant="success"
+                                    className="h-8 px-3 text-xs font-semibold text-white cursor-pointer"
+                                  >
+                                    Submit Input & Run
+                                  </Button>
+                                  <Button
+                                    onClick={() => executeWithInput('')}
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 px-3 text-xs font-semibold cursor-pointer"
+                                  >
+                                    Run Without Input
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : stdout ? (
                               <pre className="whitespace-pre-wrap text-emerald-700 dark:text-emerald-400 leading-relaxed font-mono">{stdout}</pre>
                             ) : (
                               <span className="text-slate-400 dark:text-slate-500">No output generated.</span>
