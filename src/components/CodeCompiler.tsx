@@ -9,7 +9,7 @@ import toast, { Toaster } from 'react-hot-toast';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useTheme } from '@/components/ThemeProvider';
-import { Code2, Play, Terminal, Loader2, Settings, Globe, Database, Bug, Eye, Columns2 } from 'lucide-react';
+import { Code2, Play, Terminal, Loader2, Settings, Globe, Database, Bug } from 'lucide-react';
 import { getMonacoLanguage } from '@/config/languages';
 import { useEditorPreferences } from '@/hooks/useEditorPreferences';
 import EditorSettingsModal from '@/components/EditorSettingsModal';
@@ -23,7 +23,6 @@ export default function CodeCompiler() {
   const { setTheme, resolvedTheme } = useTheme();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
-  const [webViewMode, setWebViewMode] = useState<'split' | 'editor' | 'preview'>('split');
   const [execMeta, setExecMeta] = useState<{ time?: string | null; exitCode?: number | null } | null>(null);
   const { preferences, updatePreference } = useEditorPreferences();
 
@@ -122,8 +121,8 @@ export default function CodeCompiler() {
   };
 
   return (
-    <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100">
-      <div className="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl">
+    <div className="w-full min-h-[calc(100vh-120px)] bg-transparent text-slate-900 dark:text-slate-100">
+      <div className="w-full mx-auto px-2 sm:px-4 py-2 sm:py-4">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-6 border-b border-slate-300 dark:border-slate-800">
           <div>
@@ -144,49 +143,8 @@ export default function CodeCompiler() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <LanguageSwitcher className="w-56" />
-
-            {isWebMode && (
-              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium">
-                <button
-                  type="button"
-                  onClick={() => setWebViewMode('editor')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                    webViewMode === 'editor'
-                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-semibold'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Code2 size={12} />
-                  <span>Editor</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWebViewMode('split')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                    webViewMode === 'split'
-                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-semibold'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Columns2 size={12} />
-                  <span>Split</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWebViewMode('preview')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                    webViewMode === 'preview'
-                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-semibold'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Eye size={12} />
-                  <span>Preview</span>
-                </button>
-              </div>
-            )}
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher className="w-52" />
 
             {/* Top Green Run Button & Debug Button */}
             <Button
@@ -228,35 +186,7 @@ export default function CodeCompiler() {
           </div>
         </div>
 
-        {/* Main Workspace */}
-        {isWebMode && webViewMode !== 'split' ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden h-[620px]">
-            {webViewMode === 'editor' ? (
-              <Editor
-                height="100%"
-                language={getMonacoLanguage(selectedLanguage.id)}
-                value={code}
-                onChange={value => setCode(value || '')}
-                beforeMount={registerMonacoThemes}
-                theme={preferences.colorTheme || (resolvedTheme === 'dark' ? 'vs-dark' : 'vs')}
-                options={{
-                  minimap: { enabled: false },
-                  fontSize: preferences.fontSize,
-                  wordWrap: preferences.wordWrap,
-                  quickSuggestions: !preferences.disableAutocomplete,
-                  suggestOnTriggerCharacters: !preferences.disableAutocomplete,
-                  lineNumbers: 'on',
-                  roundedSelection: false,
-                  scrollBeyondLastLine: false,
-                  automaticLayout: true,
-                  fontFamily: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
-                }}
-              />
-            ) : (
-              <WebPreview htmlCode={code} />
-            )}
-          </div>
-        ) : (
+        {/* Main Resizable Split Pane (Draggable Divider) */}
         <ResizableSplitPane
           leftTitle="Code Editor"
           rightTitle={isWebMode ? "Live Preview" : "Execution Output"}
@@ -270,7 +200,7 @@ export default function CodeCompiler() {
                       Main.{selectedLanguage.extension}
                     </span>
                     <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                      {selectedLanguage.name}
+                      {selectedLanguage.name.replace(/\s*\(.*?\)/g, '').trim()}
                     </span>
                   </div>
 
@@ -302,7 +232,7 @@ export default function CodeCompiler() {
                   </div>
                 </div>
 
-                <div className="h-[540px]">
+                <div className="h-[clamp(360px,calc(100vh-270px),780px)]">
                   <Editor
                     height="100%"
                     language={getMonacoLanguage(selectedLanguage.id)}
@@ -402,7 +332,7 @@ export default function CodeCompiler() {
                       </TabsTrigger>
                     </TabsList>
 
-                    <div className="flex-1 min-h-[500px] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-lg p-4 font-mono text-xs overflow-auto border border-slate-200 dark:border-slate-800 shadow-inner transition-colors">
+                    <div className="flex-1 min-h-[360px] h-[clamp(360px,calc(100vh-270px),780px)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-lg p-4 font-mono text-xs overflow-auto border border-slate-200 dark:border-slate-800 shadow-inner transition-colors">
                       {isLoading ? (
                         <div className="flex items-center justify-center h-full text-slate-500 dark:text-slate-400 gap-2">
                           <Loader2 size={16} className="animate-spin text-blue-600 dark:text-blue-500" />
@@ -444,7 +374,6 @@ export default function CodeCompiler() {
           maxLeftPercent={70}
           storageKey="edutech_split_ratio_compiler"
         />
-        )}
 
         <EditorSettingsModal
           isOpen={isSettingsOpen}

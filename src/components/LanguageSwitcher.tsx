@@ -41,7 +41,7 @@ const ID_TO_PISTON_LANG: Record<number, { pistonId: string; label?: string }> = 
   81: { pistonId: 'scala', label: 'Scala' },
   57: { pistonId: 'elixir', label: 'Elixir' },
   58: { pistonId: 'erlang', label: 'Erlang' },
-  82: { pistonId: 'sqlite3', label: 'SQL (SQLite)' },
+  82: { pistonId: 'sqlite3', label: 'SQL' },
   46: { pistonId: 'bash', label: 'Bash' },
 };
 
@@ -129,15 +129,10 @@ export default function LanguageSwitcher({
       })
       .map((lang) => {
         const mapping = ID_TO_PISTON_LANG[lang.id];
-        const key = (mapping?.pistonId || lang.extension).toLowerCase();
-        const liveVersion = runtimeVersionMap.get(key);
+        const cleanName = mapping?.label || lang.name.replace(/\s*\(.*?\)/g, '').trim();
         return {
           ...lang,
-          name: mapping?.label
-            ? liveVersion
-              ? `${mapping.label} (${liveVersion})`
-              : mapping.label
-            : lang.name,
+          name: cleanName,
         };
       });
   }, [supportedLanguages, runtimes, runtimeVersionMap]);

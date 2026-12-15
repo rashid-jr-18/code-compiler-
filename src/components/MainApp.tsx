@@ -632,7 +632,7 @@ export default function MainApp() {
 
     return (
       <div className={pageBgClass}>
-        <div className={`relative z-10 mx-auto ${isDirectLaunch ? 'w-full max-w-[1720px] p-4 sm:p-6' : isSolvingAssessment ? 'w-full max-w-[1720px] p-4 sm:p-6' : isWideView ? 'w-full max-w-[1680px] p-4 sm:p-6' : 'w-full max-w-7xl p-4 sm:p-6'}`}>
+        <div className={`relative z-10 mx-auto ${isDirectLaunch || isSolvingAssessment || isWideView ? 'w-full px-2 sm:px-4 py-2 sm:py-3' : 'w-full max-w-7xl p-4 sm:p-6'}`}>
           {isDirectLaunch ? (
             <div className="relative z-50 flex items-center justify-between py-2 px-3 sm:px-4 mb-3 sm:mb-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
               <div className="flex items-center gap-2">
