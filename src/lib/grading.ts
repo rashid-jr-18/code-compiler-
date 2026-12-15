@@ -6,7 +6,6 @@
 import { db } from '@/lib/db';
 import { Question, TestCase, TestResult, AuthoritativeSubmission } from '@/types';
 import { writeFile, mkdir } from 'fs/promises';
-import { exec } from 'child_process';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 

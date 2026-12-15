@@ -12,17 +12,23 @@ export interface AuthContext {
  * Inspects session cookies, LTI authorization headers, or dev headers.
  */
 export function getAuthenticatedUser(request: NextRequest): User | null {
-  // 1. Check for custom authentication / dev mode header, URL query, or cookie
-  const devUserId = request.headers.get('x-user-id') || 
-    request.nextUrl.searchParams.get('userId') || 
-    request.nextUrl.searchParams.get('user_id') || 
-    request.cookies.get('user_id')?.value;
+  const isDevAuthAllowed = process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEV_AUTH === 'true';
 
-  const rawRole = (
-    request.headers.get('x-user-role') || 
-    request.nextUrl.searchParams.get('role') || 
-    request.cookies.get('user_role')?.value
-  )?.toUpperCase();
+  // 1. Check for custom authentication / dev mode header, URL query, or cookie
+  const devUserId = isDevAuthAllowed
+    ? (request.headers.get('x-user-id') ||
+      request.nextUrl.searchParams.get('userId') ||
+      request.nextUrl.searchParams.get('user_id') ||
+      request.cookies.get('user_id')?.value)
+    : request.cookies.get('user_id')?.value;
+
+  const rawRole = isDevAuthAllowed
+    ? (
+        request.headers.get('x-user-role') ||
+        request.nextUrl.searchParams.get('role') ||
+        request.cookies.get('user_role')?.value
+      )?.toUpperCase()
+    : undefined;
 
   // If user ID is passed, resolve or dynamically provision user
   if (devUserId) {
@@ -37,8 +43,8 @@ export function getAuthenticatedUser(request: NextRequest): User | null {
       }
     }
 
-    // Auto-provision this user if they don't exist yet
-    if (!user) {
+    // Auto-provision this user only in dev mode
+    if (!user && isDevAuthAllowed) {
       const lowerDevId = devUserId.toLowerCase();
       const isTeacher = rawRole === 'FACULTY' || 
         rawRole === 'INSTRUCTOR' || 
@@ -60,15 +66,11 @@ export function getAuthenticatedUser(request: NextRequest): User | null {
       });
     }
 
-    // If explicit role is requested and user exists, sync role
-    if (user && rawRole) {
-      const targetRole = (rawRole === 'ADMIN') ? 'ADMIN' : (rawRole === 'FACULTY' || rawRole === 'INSTRUCTOR') ? 'FACULTY' : 'LEARNER';
-      if (user.role !== targetRole) {
-        user = db.upsertUser({ ...user, role: targetRole });
-      }
-    }
-
     if (user) return user;
+  }
+
+  if (!isDevAuthAllowed) {
+    return null;
   }
 
   // 2. Fallback based on dev role or alias

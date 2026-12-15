@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { writeFile, mkdir } from 'fs/promises';
-import { exec } from 'child_process';
-import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
-import { storeSubmission, getSubmission, clearSubmission } from '@/lib/storage';
+import { storeSubmission } from '@/lib/storage';
 import { executeWithPiston } from '@/lib/piston';
 interface SubmissionRequest {
   source_code: string;

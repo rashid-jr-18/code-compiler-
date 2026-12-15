@@ -904,6 +904,81 @@
       "id": "q_1790142631671_7rm975",
       "createdAt": "2026-09-23T05:50:31.671Z",
       "updatedAt": "2026-09-23T05:50:31.671Z"
+    },
+    {
+      "id": "q_ds_linear_regression",
+      "title": "House Price Linear Regression",
+      "description": "Using numpy, pandas, and scikit-learn, fit a LinearRegression model on the given area and rooms features to predict house price, print the R2 score rounded to 2 decimal places, and plot Area vs Price with the regression line using matplotlib.",
+      "difficulty": "Medium",
+      "category": "Machine Learning",
+      "supportedLanguages": [
+        71
+      ],
+      "timeLimit": 15,
+      "memoryLimit": 512,
+      "sampleInput": "",
+      "sampleOutput": "R2 Score: 0.92",
+      "testCases": [
+        {
+          "id": "tc_ds_1",
+          "input": "",
+          "expectedOutput": "R2 Score:",
+          "isHidden": false,
+          "points": 100
+        }
+      ],
+      "createdAt": "2026-12-15T05:29:56.012Z",
+      "updatedAt": "2026-12-15T05:29:56.012Z"
+    },
+    {
+      "id": "q_ds_pandas_eda",
+      "title": "Sales Data Aggregation with Pandas",
+      "description": "Create a pandas DataFrame of monthly sales by region, compute total and mean revenue per region, print the summary table, and plot a bar chart of total sales by region.",
+      "difficulty": "Easy",
+      "category": "Data Science",
+      "supportedLanguages": [
+        71
+      ],
+      "timeLimit": 15,
+      "memoryLimit": 512,
+      "sampleInput": "",
+      "sampleOutput": "Region summary printed",
+      "testCases": [
+        {
+          "id": "tc_ds_2",
+          "input": "",
+          "expectedOutput": "North",
+          "isHidden": false,
+          "points": 100
+        }
+      ],
+      "createdAt": "2026-12-15T05:29:56.012Z",
+      "updatedAt": "2026-12-15T05:29:56.012Z"
+    },
+    {
+      "id": "q_ds_kmeans_clustering",
+      "title": "Customer Segmentation with K-Means",
+      "description": "Generate 2D customer spending data with numpy, apply KMeans(n_clusters=3) from sklearn.cluster, print the cluster centers, and plot the clustered scatter plot.",
+      "difficulty": "Medium",
+      "category": "Machine Learning",
+      "supportedLanguages": [
+        71
+      ],
+      "timeLimit": 15,
+      "memoryLimit": 512,
+      "sampleInput": "",
+      "sampleOutput": "Cluster centers:",
+      "testCases": [
+        {
+          "id": "tc_ds_3",
+          "input": "",
+          "expectedOutput": "Cluster",
+          "isHidden": false,
+          "points": 100
+        }
+      ],
+      "createdAt": "2026-12-15T05:29:56.012Z",
+      "updatedAt": "2026-12-15T05:29:56.012Z"
     }
   ],
   "containers": [

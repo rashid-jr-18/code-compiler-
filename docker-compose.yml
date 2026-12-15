@@ -9,7 +9,7 @@ services:
     restart: always
     privileged: true
     ports:
-      - "2000:2000"
+      - "127.0.0.1:2000:2000"
     volumes:
       - ./data/piston/packages:/piston/packages
     tmpfs:
@@ -34,6 +34,7 @@ services:
       - NODE_ENV=production
       - PORT=4000
       - PISTON_API_URL=http://piston:2000/api/v2
+      - PYTHON_DS_API_URL=http://python-ds:5000/execute
       - DATABASE_URL=${DATABASE_URL}
       - APP_BASE_URL=${APP_BASE_URL}
       - LTI_CLIENT_ID=${LTI_CLIENT_ID}
@@ -48,6 +49,25 @@ services:
       - ./data:/app/data
     depends_on:
       - piston
+      - python-ds
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - compiler_net
+
+  # ============================================================================
+  # Container 3: Python Data Science & ML Runner (numpy, pandas, matplotlib, sklearn)
+  # ============================================================================
+  python-ds:
+    build:
+      context: ./python-ds
+      dockerfile: Dockerfile
+    container_name: python_ds_runner
+    restart: always
+    mem_limit: 512m
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
     networks:
       - compiler_net
 

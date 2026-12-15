@@ -134,27 +134,15 @@ export default function QuestionBrowser({
           <p className="text-slate-600 dark:text-slate-400 text-sm mt-0.5">Choose a coding challenge to solve or test</p>
         </div>
 
-        {isFacultyOrAdmin && (onCreateProblem || onImportProblem) && (
+        {isFacultyOrAdmin && onCreateProblem && (
           <div className="flex items-center gap-2 self-start sm:self-center">
-            {onImportProblem && (
-              <Button
-                onClick={onImportProblem}
-                variant="outline"
-                className="border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 font-medium text-xs sm:text-sm gap-1.5 shadow-2xs rounded-lg cursor-pointer"
-              >
-                <Globe size={15} className="text-blue-600 dark:text-blue-400" />
-                <span>Import Problem</span>
-              </Button>
-            )}
-            {onCreateProblem && (
-              <Button
-                onClick={onCreateProblem}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm gap-1.5 shadow-sm rounded-lg cursor-pointer"
-              >
-                <Plus size={16} />
-                <span>Create Problem</span>
-              </Button>
-            )}
+            <Button
+              onClick={onCreateProblem}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm gap-1.5 shadow-sm rounded-lg cursor-pointer"
+            >
+              <Plus size={16} />
+              <span>Create Problem</span>
+            </Button>
           </div>
         )}
       </motion.div>

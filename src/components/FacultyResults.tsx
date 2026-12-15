@@ -844,42 +844,6 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
           </div>
         )}
       </AnimatePresence>
-                  onClick={() => {
-                    handleResetAttempt(inspectItem);
-                    setInspectItem(null);
-                  }}
-                  variant="outline"
-                  size="sm"
-                  className="border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-semibold gap-1.5"
-                >
-                  <RotateCcw size={13} />
-                  Allow Student Re-attempt
-                </Button>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    onClick={() => setInspectItem(null)}
-                    variant="outline"
-                    size="sm"
-                  >
-                    Close
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      handleToggleReviewed(inspectItem);
-                      setInspectItem(prev => prev ? { ...prev, reviewed: !prev.reviewed } : null);
-                    }}
-                    size="sm"
-                    className={inspectItem.reviewed ? 'bg-amber-600 text-white' : 'bg-green-600 text-white'}
-                  >
-                    {inspectItem.reviewed ? 'Unmark Reviewed' : 'Mark as Reviewed'}
-                  </Button>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

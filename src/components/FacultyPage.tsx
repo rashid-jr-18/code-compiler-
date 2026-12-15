@@ -387,13 +387,6 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
               >
                 Platform Explorer
               </button>
-              <button
-                type="button"
-                onClick={() => setImportMode('smart-paste')}
-                className={`px-3 py-1 rounded-md transition-colors ${importMode === 'smart-paste' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-blue-600'}`}
-              >
-                Smart Text Paste
-              </button>
             </div>
           </div>
 
@@ -569,39 +562,6 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                     })
                   )}
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* Mode 2: Smart Text Paste */}
-          {importMode === 'smart-paste' && (
-            <div className="space-y-2">
-              <textarea
-                rows={4}
-                value={smartPasteText}
-                onChange={e => setSmartPasteText(e.target.value)}
-                placeholder="Paste any problem statement from GeeksforGeeks, CodeChef, TopCoder, or PDF. Include description, Sample Input, and Sample Output..."
-                className="w-full p-2.5 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
-              />
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  onClick={() => performImport(undefined, smartPasteText)}
-                  disabled={isImporting || !smartPasteText.trim()}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 h-8 shadow-xs flex items-center gap-1.5"
-                >
-                  {isImporting ? (
-                    <>
-                      <Loader2 size={14} className="animate-spin" />
-                      <span>Parsing Problem...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={14} />
-                      <span>Parse & Auto-Fill</span>
-                    </>
-                  )}
-                </Button>
               </div>
             </div>
           )}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAuth } from '@/lib/auth';
 
 const PISTON_URL = process.env.PISTON_API_URL || 'http://localhost:2000/api/v2';
 
@@ -97,7 +98,9 @@ function startBackgroundInstallation() {
   })();
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = requireAuth(req);
+  if (auth instanceof NextResponse) return auth;
   try {
     const res = await fetch(`${PISTON_URL.replace(/\/$/, '')}/packages`, { cache: 'no-store' });
     if (!res.ok) {
