@@ -58,9 +58,13 @@ export default function QuestionSolver({ question, onBack, onOpenCommunity }: Qu
   const { addSubmission } = useQuestionStore();
   
   const [testResults, setTestResults] = useState<TestResult[]>([]);
+  const [dsImages, setDsImages] = useState<string[]>([]);
   const [showHidden, setShowHidden] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null);
   const [activeTab, setActiveTab] = useState('description');
+
+  const isDataScienceQuestion =
+    question.category === 'Machine Learning' || question.category === 'Data Science';
 
   // Determine available languages (if empty array, allow all languages)
   const availableLanguages = (question.supportedLanguages && question.supportedLanguages.length > 0) 
@@ -237,7 +241,8 @@ int main() {
     }
     setIsLoading(true);
     setTestResults([]);
-    const toastId = toast.loading('Running test cases...');
+    setDsImages([]);
+    const toastId = toast.loading(isDataScienceQuestion ? 'Running Data Science cell & generating charts...' : 'Running test cases...');
 
     try {
       const results: TestResult[] = [];
@@ -245,46 +250,81 @@ int main() {
       let maxScore = 0;
       let passedTests = 0;
 
-      for (const testCase of question.testCases) {
-        maxScore += testCase.points;
-
-        const response = await fetch('/compiler/api/piston/execute', {
+      if (isDataScienceQuestion) {
+        const response = await fetch('/compiler/api/notebook/execute', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            source_code: code,
-            language_id: selectedLanguage.id,
-            stdin: testCase.input,
-          }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code }),
         });
-
-        if (!response.ok) {
-          throw new Error(`Failed to submit code for test case ${testCase.id}`);
+        const dsRes = await response.json();
+        if (Array.isArray(dsRes.images)) {
+          setDsImages(dsRes.images);
         }
+        const actualOutput = dsRes.stdout || '';
+        const hasError = Boolean(dsRes.stderr);
 
-        const result: ExecutionResult = await response.json();
-        const actualOutput = result.stdout || '';
-        const normalizedActual = normalizeOutput(actualOutput);
-        const normalizedExpected = normalizeOutput(testCase.expectedOutput);
-        const passed = normalizedActual === normalizedExpected && result.status.id === 3;
-
-        if (passed) {
-          totalScore += testCase.points;
-          passedTests++;
+        for (const testCase of question.testCases) {
+          maxScore += testCase.points;
+          const expected = testCase.expectedOutput.trim();
+          const passed =
+            !hasError &&
+            (expected === '' || actualOutput.toLowerCase().includes(expected.toLowerCase()));
+          if (passed) {
+            totalScore += testCase.points;
+            passedTests++;
+          }
+          results.push({
+            testCaseId: testCase.id,
+            passed,
+            actualOutput: actualOutput.trim(),
+            expectedOutput: expected,
+            points: passed ? testCase.points : 0,
+            maxPoints: testCase.points,
+            error: dsRes.stderr || undefined,
+          });
         }
+      } else {
+        for (const testCase of question.testCases) {
+          maxScore += testCase.points;
 
-        results.push({
-          testCaseId: testCase.id,
-          passed,
-          actualOutput: actualOutput.trim(),
-          expectedOutput: testCase.expectedOutput.trim(),
-          executionTime: parseFloat(result.time || '0'),
-          error: result.stderr || result.compile_output || undefined,
-          points: passed ? testCase.points : 0,
-          maxPoints: testCase.points,
-        });
+          const response = await fetch('/compiler/api/piston/execute', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              source_code: code,
+              language_id: selectedLanguage.id,
+              stdin: testCase.input,
+            }),
+          });
+
+          if (!response.ok) {
+            throw new Error(`Failed to submit code for test case ${testCase.id}`);
+          }
+
+          const result: ExecutionResult = await response.json();
+          const actualOutput = result.stdout || '';
+          const normalizedActual = normalizeOutput(actualOutput);
+          const normalizedExpected = normalizeOutput(testCase.expectedOutput);
+          const passed = normalizedActual === normalizedExpected && result.status.id === 3;
+
+          if (passed) {
+            totalScore += testCase.points;
+            passedTests++;
+          }
+
+          results.push({
+            testCaseId: testCase.id,
+            passed,
+            actualOutput: actualOutput.trim(),
+            expectedOutput: testCase.expectedOutput.trim(),
+            executionTime: parseFloat(result.time || '0'),
+            error: result.stderr || result.compile_output || undefined,
+            points: passed ? testCase.points : 0,
+            maxPoints: testCase.points,
+          });
+        }
       }
 
       setTestResults(results);
@@ -556,6 +596,26 @@ int main() {
                       </div>
                     );
                   })}
+
+                  {dsImages.length > 0 && (
+                    <div className="space-y-3 pt-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                        Generated Charts ({dsImages.length})
+                      </h4>
+                      {dsImages.map((imgSrc, idx) => (
+                        <div
+                          key={idx}
+                          className="bg-white rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex justify-center shadow-xs"
+                        >
+                          <img
+                            src={imgSrc}
+                            alt={`Generated Chart ${idx + 1}`}
+                            className="max-w-full max-h-[380px] object-contain rounded-lg"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (

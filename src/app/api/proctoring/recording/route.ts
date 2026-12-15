@@ -1,0 +1,135 @@
+import { NextRequest, NextResponse } from 'next/server';
+import fs from 'fs';
+import path from 'path';
+import { requireAuth } from '@/lib/auth';
+import { db } from '@/lib/db';
+
+const RECORDINGS_DIR = path.resolve(process.cwd(), 'data', 'proctoring', 'recordings');
+
+interface RecordingEntry {
+  sessionId: string;
+  webcamFile?: string;
+  screenFile?: string;
+  webcamSize: number;
+  screenSize: number;
+  updatedAt: string;
+  learnerId: string;
+  learnerName: string;
+  assignmentId: string;
+  startTime: string;
+  violations: Array<{ type: string; timestamp: string; details?: string }>;
+}
+
+export async function POST(req: NextRequest) {
+  const auth = requireAuth(req);
+  if (auth instanceof NextResponse) return auth;
+
+  try {
+    const formData = await req.formData();
+    const sessionIdRaw = String(formData.get('sessionId') || '');
+    const kindRaw = String(formData.get('kind') || '');
+    const chunk = formData.get('chunk');
+
+    const sessionId = sessionIdRaw.replace(/[^a-zA-Z0-9_-]/g, '');
+    const kind = kindRaw === 'screen' ? 'screen' : kindRaw === 'webcam' ? 'webcam' : null;
+
+    if (!sessionId || !kind || !(chunk instanceof Blob)) {
+      return NextResponse.json(
+        { error: 'sessionId, kind (webcam|screen), and chunk are required' },
+        { status: 400 }
+      );
+    }
+
+    fs.mkdirSync(RECORDINGS_DIR, { recursive: true });
+    const filePath = path.resolve(RECORDINGS_DIR, `${sessionId}_${kind}.webm`);
+    if (!filePath.startsWith(RECORDINGS_DIR + path.sep)) {
+      return NextResponse.json({ error: 'Invalid path' }, { status: 403 });
+    }
+
+    const buffer = Buffer.from(await chunk.arrayBuffer());
+    fs.appendFileSync(filePath, buffer);
+
+    return NextResponse.json({ ok: true, size: buffer.length });
+  } catch (err) {
+    console.error('[Proctoring Recording Upload] Error:', err);
+    return NextResponse.json({ error: 'Failed to save recording chunk' }, { status: 500 });
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const auth = requireAuth(req);
+  if (auth instanceof NextResponse) return auth;
+  if (auth.user.role !== 'FACULTY' && auth.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Forbidden: Instructor access required' }, { status: 403 });
+  }
+
+  try {
+    if (!fs.existsSync(RECORDINGS_DIR)) {
+      return NextResponse.json({ recordings: [] });
+    }
+
+    const files = fs.readdirSync(RECORDINGS_DIR).filter((f) => f.endsWith('.webm'));
+    const sessionMap = new Map<string, RecordingEntry>();
+
+    for (const file of files) {
+      const match = file.match(/^(.+)_(webcam|screen)\.webm$/);
+      if (!match) continue;
+      const [, sessionId, kind] = match;
+      const fullPath = path.join(RECORDINGS_DIR, file);
+      const stat = fs.statSync(fullPath);
+
+      const session = db.proctoringSessions.get(sessionId) as Record<string, any> | undefined;
+      const learner = session?.learnerId ? db.getUserById(session.learnerId) : null;
+      const rawEvents = (db as any).proctoringEvents?.values?.()
+        ? Array.from((db as any).proctoringEvents.values())
+        : Array.isArray(session?.violations)
+        ? session.violations
+        : [];
+      const events = rawEvents
+        .filter(
+          (ev: any) =>
+            !ev.sessionId ||
+            ev.sessionId === sessionId ||
+            (session && ev.assignmentId === session.assignmentId && ev.learnerId === session.learnerId)
+        )
+        .map((ev: any) => ({
+          type: ev.eventType || ev.type || 'VIOLATION',
+          timestamp: ev.timestamp || ev.createdAt || stat.birthtime.toISOString(),
+          details: ev.notes || ev.details || ev.severity,
+        }));
+
+      const existing: RecordingEntry = sessionMap.get(sessionId) || {
+        sessionId,
+        webcamSize: 0,
+        screenSize: 0,
+        updatedAt: stat.mtime.toISOString(),
+        learnerId: session?.learnerId || 'Unknown',
+        learnerName: learner?.name || session?.learnerId || 'Unknown Learner',
+        assignmentId: session?.assignmentId || 'Unknown',
+        startTime: session?.startedAt || session?.startTime || stat.birthtime.toISOString(),
+        violations: events,
+      };
+
+      if (kind === 'webcam') {
+        existing.webcamFile = file;
+        existing.webcamSize = stat.size;
+      } else {
+        existing.screenFile = file;
+        existing.screenSize = stat.size;
+      }
+      if (stat.mtime.toISOString() > existing.updatedAt) {
+        existing.updatedAt = stat.mtime.toISOString();
+      }
+      sessionMap.set(sessionId, existing);
+    }
+
+    const recordings = Array.from(sessionMap.values()).sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    );
+
+    return NextResponse.json({ recordings });
+  } catch (err) {
+    console.error('[Proctoring Recordings List] Error:', err);
+    return NextResponse.json({ error: 'Failed to list recordings' }, { status: 500 });
+  }
+}

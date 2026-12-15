@@ -44,6 +44,7 @@ import WebPreview from '@/components/WebPreview';
 import SqlResultTable from '@/components/SqlResultTable';
 import ResizableSplitPane from '@/components/ui/ResizableSplitPane';
 import { useCameraProctoring } from '@/hooks/useCameraProctoring';
+import { useSessionRecording } from '@/hooks/useSessionRecording';
 import { useKioskMode } from '@/hooks/useKioskMode';
 import ProctoringPreCheckModal from '@/components/ProctoringPreCheckModal';
 import FloatingCameraWidget from '@/components/FloatingCameraWidget';
@@ -580,8 +581,18 @@ SELECT * FROM table_name;
     snapshotIntervalSeconds: proctoringConfig?.snapshotIntervalSeconds || 30
   });
 
+  // Continuous Full-Session Video Recording (Webcam + Exam Screen)
+  const recordingSessionId = `proc_${assignment.id}_${learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const { stopRecording } = useSessionRecording({
+    sessionId: recordingSessionId,
+    learnerId,
+    webcamStream: stream,
+    enabled: isPreCheckDone && Boolean(proctoringConfig?.enableCamera || proctoringConfig?.enableKiosk),
+  });
+
   const handleSafeExit = () => {
     setIsViolationModalOpen(false);
+    stopRecording();
     stopCamera();
     if (typeof document !== 'undefined' && document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});

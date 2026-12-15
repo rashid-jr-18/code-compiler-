@@ -7,6 +7,7 @@ import { Question, Course, Assignment, AssessmentContainer } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Toaster } from 'react-hot-toast';
 import CodeCompiler from '@/components/CodeCompiler';
+import DataScienceNotebook from '@/components/DataScienceNotebook';
 import QuestionBrowser from '@/components/QuestionBrowser';
 import QuestionSolver from '@/components/QuestionSolver';
 import FacultyPage from '@/components/FacultyPage';
@@ -38,7 +39,7 @@ import {
   MessageSquare
 } from 'lucide-react';
 
-type ViewMode = 'home' | 'course' | 'set-assignment' | 'problems' | 'create-problem' | 'compiler' | 'community' | 'admin';
+type ViewMode = 'home' | 'course' | 'set-assignment' | 'problems' | 'create-problem' | 'compiler' | 'data-science' | 'community' | 'admin';
 type FacultyCourseTab = 'problems' | 'set-assignment' | 'results';
 
 export default function MainApp() {
@@ -382,6 +383,18 @@ export default function MainApp() {
           <Code2 size={13} />
           <span>Free Code</span>
         </button>
+
+        <button
+          onClick={() => setCurrentView('data-science')}
+          className={`flex items-center gap-1.5 font-medium text-xs px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+            currentView === 'data-science'
+              ? 'bg-emerald-600 text-white shadow-xs font-semibold'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+          }`}
+        >
+          <BarChart3 size={13} />
+          <span>Data Science</span>
+        </button>
         
         <button
           onClick={() => { setCurrentView('community'); setSelectedQuestion(null); }}
@@ -558,6 +571,10 @@ export default function MainApp() {
       case 'compiler':
         mainView = <CodeCompiler />;
         break;
+
+      case 'data-science':
+        mainView = <DataScienceNotebook />;
+        break;
         
       case 'problems':
         mainView = selectedQuestion ? (
@@ -611,7 +628,7 @@ export default function MainApp() {
 
     const isSolvingAssessment = Boolean(selectedAssignmentForSolver);
     const isDirectLaunch = Boolean(assignmentId);
-    const isWideView = currentView === 'community' || currentView === 'set-assignment' || currentView === 'compiler' || isSolvingAssessment || Boolean(selectedAssignmentForResults);
+    const isWideView = currentView === 'community' || currentView === 'set-assignment' || currentView === 'compiler' || currentView === 'data-science' || isSolvingAssessment || Boolean(selectedAssignmentForResults);
 
     return (
       <div className={pageBgClass}>

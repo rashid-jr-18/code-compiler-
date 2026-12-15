@@ -1,5 +1,16 @@
 import { NextResponse } from 'next/server';
-import { LANGUAGE_ID_TO_PISTON } from '@/lib/piston';
+import { PISTON_DEFAULT_URL } from '@/lib/piston';
+
+interface PistonRuntime {
+  language: string;
+  version: string;
+  aliases: string[];
+  runtime?: string;
+}
+
+let cachedRuntimes: PistonRuntime[] | null = null;
+let cacheTimestamp = 0;
+const CACHE_TTL_MS = 60_000;
 
 function getCorsHeaders() {
   return {
@@ -17,26 +28,44 @@ export async function OPTIONS() {
 }
 
 export async function GET() {
-  const runtimesMap = new Map<string, { language: string; version: string; aliases: string[] }>();
-
-  for (const item of Object.values(LANGUAGE_ID_TO_PISTON)) {
-    if (!runtimesMap.has(item.language)) {
-      runtimesMap.set(item.language, {
-        language: item.language,
-        version: item.version,
-        aliases: [item.extension]
-      });
-    } else {
-      const existing = runtimesMap.get(item.language)!;
-      if (!existing.aliases.includes(item.extension)) {
-        existing.aliases.push(item.extension);
-      }
-    }
+  const now = Date.now();
+  if (cachedRuntimes && now - cacheTimestamp < CACHE_TTL_MS) {
+    return NextResponse.json(cachedRuntimes, {
+      status: 200,
+      headers: getCorsHeaders(),
+    });
   }
 
-  return NextResponse.json(Array.from(runtimesMap.values()), {
-    status: 200,
-    headers: getCorsHeaders(),
-  });
-}
+  try {
+    const baseUrl = PISTON_DEFAULT_URL.replace(/\/$/, '');
+    const res = await fetch(`${baseUrl}/runtimes`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
 
+    if (!res.ok) {
+      throw new Error(`Piston /runtimes returned ${res.status}`);
+    }
+
+    const data: PistonRuntime[] = await res.json();
+    cachedRuntimes = Array.isArray(data) ? data : [];
+    cacheTimestamp = now;
+
+    return NextResponse.json(cachedRuntimes, {
+      status: 200,
+      headers: getCorsHeaders(),
+    });
+  } catch (err) {
+    console.error('[Piston Runtimes] Failed to fetch live runtimes:', err);
+    if (cachedRuntimes) {
+      return NextResponse.json(cachedRuntimes, {
+        status: 200,
+        headers: getCorsHeaders(),
+      });
+    }
+    return NextResponse.json(
+      { error: 'Piston runtime server is currently unavailable' },
+      { status: 503, headers: getCorsHeaders() }
+    );
+  }
+}

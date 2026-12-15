@@ -27,7 +27,15 @@ export default function WebPreview({ htmlCode, cssCode = '', jsCode = '' }: WebP
   const [isConsoleOpen, setIsConsoleOpen] = useState<boolean>(false);
   const [refreshKey, setRefreshKey] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [debouncedCode, setDebouncedCode] = useState({ htmlCode, cssCode, jsCode });
   const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCode({ htmlCode, cssCode, jsCode });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [htmlCode, cssCode, jsCode]);
 
   // Assemble full HTML document bundle with console hook injected
   const generateBundle = () => {
@@ -60,19 +68,20 @@ export default function WebPreview({ htmlCode, cssCode = '', jsCode = '' }: WebP
       </script>
     `;
 
+    const { htmlCode: h, cssCode: c, jsCode: j } = debouncedCode;
     // If user provided complete <html> document
-    if (htmlCode.includes('<html') || htmlCode.includes('<!DOCTYPE') || htmlCode.includes('<body')) {
-      let doc = htmlCode;
-      if (cssCode) {
-        doc = doc.replace('</head>', `<style>${cssCode}</style></head>`);
+    if (h.includes('<html') || h.includes('<!DOCTYPE') || h.includes('<body')) {
+      let doc = h;
+      if (c) {
+        doc = doc.replace('</head>', `<style>${c}</style></head>`);
         if (!doc.includes('</head>')) {
-          doc = `<style>${cssCode}</style>` + doc;
+          doc = `<style>${c}</style>` + doc;
         }
       }
-      if (jsCode) {
-        doc = doc.replace('</body>', `<script>${jsCode}</script></body>`);
+      if (j) {
+        doc = doc.replace('</body>', `<script>${j}</script></body>`);
         if (!doc.includes('</body>')) {
-          doc = doc + `<script>${jsCode}</script>`;
+          doc = doc + `<script>${j}</script>`;
         }
       }
       return consoleHookScript + doc;
@@ -88,13 +97,13 @@ export default function WebPreview({ htmlCode, cssCode = '', jsCode = '' }: WebP
           ${consoleHookScript}
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px; margin: 0; }
-            ${cssCode}
+            ${c}
           </style>
         </head>
         <body>
-          ${htmlCode}
+          ${h}
           <script>
-            ${jsCode}
+            ${j}
           </script>
         </body>
       </html>

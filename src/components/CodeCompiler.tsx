@@ -9,7 +9,7 @@ import toast, { Toaster } from 'react-hot-toast';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useTheme } from '@/components/ThemeProvider';
-import { Code2, Play, Terminal, Loader2, Settings, Globe, Database, Bug } from 'lucide-react';
+import { Code2, Play, Terminal, Loader2, Settings, Globe, Database, Bug, Eye, Columns2 } from 'lucide-react';
 import { getMonacoLanguage } from '@/config/languages';
 import { useEditorPreferences } from '@/hooks/useEditorPreferences';
 import EditorSettingsModal from '@/components/EditorSettingsModal';
@@ -23,6 +23,8 @@ export default function CodeCompiler() {
   const { setTheme, resolvedTheme } = useTheme();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
+  const [webViewMode, setWebViewMode] = useState<'split' | 'editor' | 'preview'>('split');
+  const [execMeta, setExecMeta] = useState<{ time?: string | null; exitCode?: number | null } | null>(null);
   const { preferences, updatePreference } = useEditorPreferences();
 
   const {
@@ -47,10 +49,17 @@ export default function CodeCompiler() {
   const isSqlMode = selectedLanguage.id === 82 || selectedLanguage.extension === 'sql';
 
   const handleRunCode = async () => {
+    // HTML/CSS/JS runs strictly in the browser's sandboxed iframe (never via Piston)
+    if (isWebMode) {
+      toast.success('Live Preview updated');
+      return;
+    }
+
     setIsLoading(true);
     setStdout('');
     setStderr('');
     setCompileOutput('');
+    setExecMeta(null);
 
     const toastId = toast.loading('Executing code...');
 
@@ -67,31 +76,46 @@ export default function CodeCompiler() {
         }),
       });
 
-      if (!response.ok) {
-        throw new Error(`Execution failed with status ${response.status}`);
-      }
+      const result: any = await response.json().catch(() => ({}));
 
-      const result: any = await response.json();
+      if (!response.ok) {
+        const msg = result?.details || result?.error || `Execution failed (${response.status})`;
+        if (msg.toLowerCase().includes('runtime') || msg.toLowerCase().includes('not found')) {
+          throw new Error(`Runtime for ${selectedLanguage.name} is not installed on the Piston server.`);
+        }
+        if (msg.toLowerCase().includes('timeout')) {
+          throw new Error('Execution timed out. Check for infinite loops or heavy computation.');
+        }
+        throw new Error(msg);
+      }
 
       setStdout(result.stdout || '');
       setStderr(result.stderr || '');
       setCompileOutput(result.compile_output || '');
+      setExecMeta({
+        time: result.time ?? null,
+        exitCode: result.run?.code ?? (result.status?.id === 3 ? 0 : 1),
+      });
 
-      if (result.status.id === 6) {
+      if (result.status?.id === 6) {
         toast.error('Compilation failed', { id: toastId });
         setActiveTab('compile');
-      } else if (result.status.id !== 3) {
+      } else if (result.status?.id !== 3) {
         toast.error('Execution error', { id: toastId });
         setActiveTab('stderr');
       } else {
-        toast.success(isWebMode ? 'Preview Updated' : 'Execution completed', { id: toastId });
+        toast.success('Execution completed', { id: toastId });
         setActiveTab('stdout');
       }
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred';
-      setStderr(errorMessage);
+      const rawMessage = err instanceof Error ? err.message : 'An unknown error occurred';
+      const friendlyMessage =
+        rawMessage.toLowerCase().includes('failed to fetch') || rawMessage.toLowerCase().includes('network')
+          ? 'Network error: Unable to reach the execution server. Please check your connection.'
+          : rawMessage;
+      setStderr(friendlyMessage);
       setActiveTab('stderr');
-      toast.error(`Execution failed: ${errorMessage}`, { id: toastId });
+      toast.error(friendlyMessage, { id: toastId });
     } finally {
       setIsLoading(false);
     }
@@ -120,8 +144,49 @@ export default function CodeCompiler() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher className="w-52" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <LanguageSwitcher className="w-56" />
+
+            {isWebMode && (
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={() => setWebViewMode('editor')}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    webViewMode === 'editor'
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Code2 size={12} />
+                  <span>Editor</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWebViewMode('split')}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    webViewMode === 'split'
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Columns2 size={12} />
+                  <span>Split</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWebViewMode('preview')}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    webViewMode === 'preview'
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Eye size={12} />
+                  <span>Preview</span>
+                </button>
+              </div>
+            )}
 
             {/* Top Green Run Button & Debug Button */}
             <Button
@@ -163,7 +228,35 @@ export default function CodeCompiler() {
           </div>
         </div>
 
-        {/* Main Resizable Split Pane (Draggable Divider) */}
+        {/* Main Workspace */}
+        {isWebMode && webViewMode !== 'split' ? (
+          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden h-[620px]">
+            {webViewMode === 'editor' ? (
+              <Editor
+                height="100%"
+                language={getMonacoLanguage(selectedLanguage.id)}
+                value={code}
+                onChange={value => setCode(value || '')}
+                beforeMount={registerMonacoThemes}
+                theme={preferences.colorTheme || (resolvedTheme === 'dark' ? 'vs-dark' : 'vs')}
+                options={{
+                  minimap: { enabled: false },
+                  fontSize: preferences.fontSize,
+                  wordWrap: preferences.wordWrap,
+                  quickSuggestions: !preferences.disableAutocomplete,
+                  suggestOnTriggerCharacters: !preferences.disableAutocomplete,
+                  lineNumbers: 'on',
+                  roundedSelection: false,
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                  fontFamily: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
+                }}
+              />
+            ) : (
+              <WebPreview htmlCode={code} />
+            )}
+          </div>
+        ) : (
         <ResizableSplitPane
           leftTitle="Code Editor"
           rightTitle={isWebMode ? "Live Preview" : "Execution Output"}
@@ -263,6 +356,24 @@ export default function CodeCompiler() {
                     <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                       Execution Output
                     </h2>
+                    {execMeta && (
+                      <div className="flex items-center gap-2 text-[11px] font-mono">
+                        {execMeta.exitCode !== null && execMeta.exitCode !== undefined && (
+                          <span className={`px-2 py-0.5 rounded border ${
+                            execMeta.exitCode === 0
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                              : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800'
+                          }`}>
+                            Exit: {execMeta.exitCode}
+                          </span>
+                        )}
+                        {execMeta.time && (
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {execMeta.time}s
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <Tabs
@@ -333,6 +444,7 @@ export default function CodeCompiler() {
           maxLeftPercent={70}
           storageKey="edutech_split_ratio_compiler"
         />
+        )}
 
         <EditorSettingsModal
           isOpen={isSettingsOpen}

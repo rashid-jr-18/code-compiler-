@@ -1,11 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, Code, Search, Check } from 'lucide-react';
 import { LANGUAGES } from '@/config/languages';
 import { useEditorStore } from '@/store/editorStore';
 import { Language } from '@/types';
+
+interface PistonRuntime {
+  language: string;
+  version: string;
+  aliases: string[];
+}
 
 interface LanguageSwitcherProps {
   className?: string;
@@ -16,13 +22,59 @@ interface LanguageSwitcherProps {
   onLanguageSelect?: (language: Language) => void;
 }
 
-export default function LanguageSwitcher({ 
-  className = '', 
+// UI Language ID -> Piston runtime language identifier
+const ID_TO_PISTON_LANG: Record<number, { pistonId: string; label?: string }> = {
+  71: { pistonId: 'python', label: 'Python3' },
+  54: { pistonId: 'c++', label: 'C++' },
+  62: { pistonId: 'java', label: 'Java' },
+  63: { pistonId: 'javascript', label: 'JavaScript' },
+  74: { pistonId: 'typescript', label: 'TypeScript' },
+  51: { pistonId: 'csharp', label: 'C#' },
+  50: { pistonId: 'c', label: 'C' },
+  60: { pistonId: 'go', label: 'Go' },
+  78: { pistonId: 'kotlin', label: 'Kotlin' },
+  83: { pistonId: 'swift', label: 'Swift' },
+  73: { pistonId: 'rust', label: 'Rust' },
+  72: { pistonId: 'ruby', label: 'Ruby' },
+  68: { pistonId: 'php', label: 'PHP' },
+  90: { pistonId: 'dart', label: 'Dart' },
+  81: { pistonId: 'scala', label: 'Scala' },
+  57: { pistonId: 'elixir', label: 'Elixir' },
+  58: { pistonId: 'erlang', label: 'Erlang' },
+  82: { pistonId: 'sqlite3', label: 'SQL (SQLite)' },
+  46: { pistonId: 'bash', label: 'Bash' },
+};
+
+// Module-level cache for live Piston runtimes
+let cachedRuntimes: PistonRuntime[] | null = null;
+let runtimesPromise: Promise<PistonRuntime[]> | null = null;
+
+async function fetchLiveRuntimes(): Promise<PistonRuntime[]> {
+  if (cachedRuntimes) return cachedRuntimes;
+  if (!runtimesPromise) {
+    runtimesPromise = fetch('/compiler/api/piston/runtimes')
+      .then(async (res) => {
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data) ? data : [];
+      })
+      .catch(() => [])
+      .then((list) => {
+        if (list.length > 0) cachedRuntimes = list;
+        runtimesPromise = null;
+        return list;
+      });
+  }
+  return runtimesPromise;
+}
+
+export default function LanguageSwitcher({
+  className = '',
   buttonClassName = '',
   align = 'left',
   supportedLanguages,
   selectedLanguage: controlledLanguage,
-  onLanguageSelect: controlledOnSelect
+  onLanguageSelect: controlledOnSelect,
 }: LanguageSwitcherProps) {
   const store = useEditorStore();
   const selectedLanguage = controlledLanguage || store.selectedLanguage;
@@ -30,46 +82,78 @@ export default function LanguageSwitcher({
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [installInfo, setInstallInfo] = useState<{ installedCount: number; isInstalling: boolean; current?: string } | null>(null);
+  const [runtimes, setRuntimes] = useState<PistonRuntime[] | null>(cachedRuntimes);
 
   useEffect(() => {
-    // Automatically check and trigger Piston package installations
-    const checkAndInstall = () => {
-      fetch('/compiler/api/piston/install-packages')
-        .then(res => res.json())
-        .then(data => {
-          if (data.success) {
-            setInstallInfo({
-              installedCount: data.installedCount,
-              isInstalling: data.isInstalling,
-              current: data.progress?.currentLanguage
-            });
-          }
-        })
-        .catch(() => {});
+    let mounted = true;
+    fetchLiveRuntimes().then((list) => {
+      if (mounted) setRuntimes(list);
+    });
+    return () => {
+      mounted = false;
     };
-
-    checkAndInstall();
-    const interval = setInterval(checkAndInstall, 6000);
-    return () => clearInterval(interval);
   }, []);
 
-  // Filter languages by supported languages if provided (and non-empty)
-  const availableLanguages = (supportedLanguages && supportedLanguages.length > 0)
-    ? LANGUAGES.filter(lang => supportedLanguages.includes(lang.id))
-    : LANGUAGES;
+  // Build map of pistonId/alias -> installed version
+  const runtimeVersionMap = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!runtimes) return map;
+    for (const rt of runtimes) {
+      map.set(rt.language.toLowerCase(), rt.version);
+      for (const alias of rt.aliases || []) {
+        if (!map.has(alias.toLowerCase())) {
+          map.set(alias.toLowerCase(), rt.version);
+        }
+      }
+    }
+    return map;
+  }, [runtimes]);
 
-  // Auto-sync if selected language is not supported in the active question
+  // Filter languages by live runtimes (keep HTML in-browser; single Python3 only)
+  const availableLanguages = useMemo(() => {
+    const base =
+      supportedLanguages && supportedLanguages.length > 0
+        ? LANGUAGES.filter((lang) => supportedLanguages.includes(lang.id))
+        : LANGUAGES.filter((lang) => lang.id !== 70); // Single Python3 only (exclude Python 2)
+
+    if (!runtimes || runtimes.length === 0) {
+      return base;
+    }
+
+    return base
+      .filter((lang) => {
+        if (lang.id === 100 || lang.extension === 'html') return true; // Browser-rendered HTML/CSS/JS
+        const mapping = ID_TO_PISTON_LANG[lang.id];
+        const key = (mapping?.pistonId || lang.extension).toLowerCase();
+        return runtimeVersionMap.has(key);
+      })
+      .map((lang) => {
+        const mapping = ID_TO_PISTON_LANG[lang.id];
+        const key = (mapping?.pistonId || lang.extension).toLowerCase();
+        const liveVersion = runtimeVersionMap.get(key);
+        return {
+          ...lang,
+          name: mapping?.label
+            ? liveVersion
+              ? `${mapping.label} (${liveVersion})`
+              : mapping.label
+            : lang.name,
+        };
+      });
+  }, [supportedLanguages, runtimes, runtimeVersionMap]);
+
+  // Auto-sync if selected language is not supported or not installed
   useEffect(() => {
-    if (availableLanguages.length > 0 && !availableLanguages.some(l => l.id === selectedLanguage?.id)) {
+    if (availableLanguages.length > 0 && !availableLanguages.some((l) => l.id === selectedLanguage?.id)) {
       setSelectedLanguage(availableLanguages[0]);
     }
   }, [availableLanguages, selectedLanguage?.id, setSelectedLanguage]);
 
-  const filteredLanguages = availableLanguages.filter(language =>
-    language.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    language.extension.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    String(language.id).includes(searchTerm.trim())
+  const filteredLanguages = availableLanguages.filter(
+    (language) =>
+      language.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      language.extension.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(language.id).includes(searchTerm.trim())
   );
 
   const handleLanguageSelect = (language: Language) => {
@@ -79,17 +163,14 @@ export default function LanguageSwitcher({
   };
 
   const dropdownVariants = {
-    closed: {
-      opacity: 0,
-      scale: 0.95,
-      y: -10
-    },
-    open: {
-      opacity: 1,
-      scale: 1,
-      y: 0
-    }
+    closed: { opacity: 0, scale: 0.95, y: -10 },
+    open: { opacity: 1, scale: 1, y: 0 },
   };
+
+  const displaySelectedName =
+    availableLanguages.find((l) => l.id === selectedLanguage?.id)?.name ||
+    selectedLanguage?.name ||
+    'Select Language';
 
   return (
     <div className={`relative ${className}`}>
@@ -106,7 +187,7 @@ export default function LanguageSwitcher({
           </div>
           <div className="truncate flex items-center gap-1.5 min-w-0">
             <span className="font-bold text-slate-900 dark:text-white truncate text-xs">
-              {selectedLanguage?.name || 'Select Language'}
+              {displaySelectedName}
             </span>
             <span className="text-[10px] text-blue-600 dark:text-blue-400 font-mono font-bold shrink-0 bg-blue-50 dark:bg-blue-950/80 px-1 py-0.2 rounded border border-blue-200 dark:border-blue-800">
               .{selectedLanguage?.extension}
@@ -130,10 +211,7 @@ export default function LanguageSwitcher({
             initial="closed"
             animate="open"
             exit="closed"
-            style={{ 
-              width: '320px',
-              maxWidth: '90vw'
-            }}
+            style={{ width: '320px', maxWidth: '90vw' }}
           >
             <div className="p-3 border-b border-border/80 bg-slate-50/70 dark:bg-slate-800/50">
               <div className="relative">
@@ -148,16 +226,9 @@ export default function LanguageSwitcher({
                 />
               </div>
               <div className="flex justify-between items-center mt-2 px-0.5 text-[11px] text-muted-foreground">
-                <span className="flex items-center gap-1.5 truncate">
-                  <span>Available: {availableLanguages.length}</span>
-                  {installInfo?.isInstalling && (
-                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold animate-pulse truncate">
-                      • Installing {installInfo.current}...
-                    </span>
-                  )}
-                </span>
+                <span>Available: {availableLanguages.length}</span>
                 <span className="text-emerald-600 dark:text-emerald-400 font-mono text-[10px] shrink-0 font-semibold">
-                  {installInfo ? `${installInfo.installedCount} ready` : ''}
+                  {runtimes && runtimes.length > 0 ? 'Live runtimes synced' : 'Default list'}
                 </span>
               </div>
             </div>
@@ -171,20 +242,24 @@ export default function LanguageSwitcher({
                       key={language.id}
                       type="button"
                       className={`w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors flex items-center space-x-2.5 ${
-                        isSelected ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-medium' : 'text-slate-700 dark:text-slate-300'
+                        isSelected
+                          ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-medium'
+                          : 'text-slate-700 dark:text-slate-300'
                       }`}
                       onClick={() => handleLanguageSelect(language)}
                     >
-                      <div className={`w-7 h-7 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0 uppercase ${
-                        isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                      }`}>
+                      <div
+                        className={`w-7 h-7 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0 uppercase ${
+                          isSelected
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
                         {language.extension.slice(0, 3)}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-medium truncate">{language.name}</div>
-                        <div className="text-[10px] text-muted-foreground">
-                          .{language.extension}
-                        </div>
+                        <div className="text-[10px] text-muted-foreground">.{language.extension}</div>
                       </div>
                       {isSelected && (
                         <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
@@ -207,10 +282,7 @@ export default function LanguageSwitcher({
       {/* Backdrop */}
       <AnimatePresence>
         {isOpen && (
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setIsOpen(false)}
-          />
+          <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
         )}
       </AnimatePresence>
     </div>
