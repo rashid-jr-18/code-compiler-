@@ -32,8 +32,14 @@ interface RecordingSession {
   updatedAt: string;
   learnerId: string;
   learnerName: string;
+  learnerEmail?: string;
   assignmentId: string;
+  assignmentTitle?: string;
+  courseTitle?: string;
   startTime: string;
+  submissionStatus?: string;
+  score?: number;
+  submittedCode?: string;
   violations: RecordingViolation[];
 }
 
@@ -314,7 +320,7 @@ export default function ProctoringRecordingsPage() {
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">
-                        Assignment: {rec.assignmentId}
+                        {rec.assignmentTitle || rec.assignmentId}
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
                         <span className="flex items-center gap-1">
@@ -339,9 +345,15 @@ export default function ProctoringRecordingsPage() {
                 {/* Player Controls */}
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-bold text-white">{selected.learnerName}</h2>
+                    <h2 className="text-sm font-bold text-white">
+                      {selected.learnerName}
+                      {selected.learnerEmail ? ` (${selected.learnerEmail})` : ''} — {selected.assignmentTitle || selected.assignmentId}
+                    </h2>
                     <p className="text-xs text-slate-400">
-                      Session: <span className="font-mono">{selected.sessionId}</span>
+                      {selected.courseTitle ? `${selected.courseTitle} • ` : ''}
+                      Started: {new Date(selected.startTime).toLocaleString()}
+                      {selected.submissionStatus ? ` • Status: ${selected.submissionStatus}` : ''}
+                      {selected.score !== undefined ? ` • Score: ${selected.score}` : ''}
                     </p>
                   </div>
 
@@ -460,6 +472,18 @@ export default function ProctoringRecordingsPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Submitted Code Snapshot */}
+                {selected.submittedCode && (
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Submitted Code
+                    </div>
+                    <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto max-h-64 whitespace-pre-wrap">
+                      {selected.submittedCode}
+                    </pre>
+                  </div>
+                )}
               </>
             ) : (
               <div className="bg-slate-900 border border-slate-800 rounded-xl p-12 text-center text-slate-500 text-sm">

@@ -494,6 +494,7 @@ SELECT * FROM table_name;
         score: resultScore,
         maxScore: resultMax
       });
+      stopRecording();
       toast.success('Submitted successfully! Score stored locally.', { id: toastId });
 
       // Capture submission snapshot if camera proctoring is enabled
@@ -737,6 +738,7 @@ SELECT * FROM table_name;
       if (!res.ok) throw new Error(data.error || 'Auto-submission failed');
 
       setSubmissionFeedback(data.result);
+      stopRecording();
       toast.success('Assessment auto-submitted successfully!', { id: toastId });
 
       // Mark proctoring session as TERMINATED_VIOLATION or COMPLETED

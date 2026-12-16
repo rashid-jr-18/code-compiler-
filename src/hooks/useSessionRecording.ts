@@ -84,7 +84,7 @@ export function useSessionRecording({
           uploadChunk('webcam', e.data);
         }
       };
-      recorder.start(15_000);
+      recorder.start(5_000);
       webcamRecorderRef.current = recorder;
       setIsRecordingWebcam(true);
     } catch (err) {
@@ -136,7 +136,7 @@ export function useSessionRecording({
           setIsRecordingScreen(false);
         });
 
-        recorder.start(15_000);
+        recorder.start(5_000);
         screenRecorderRef.current = recorder;
         setIsRecordingScreen(true);
       })

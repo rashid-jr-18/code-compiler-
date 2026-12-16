@@ -16,8 +16,14 @@ interface RecordingEntry {
   updatedAt: string;
   learnerId: string;
   learnerName: string;
+  learnerEmail?: string;
   assignmentId: string;
+  assignmentTitle: string;
+  courseTitle?: string;
   startTime: string;
+  submissionStatus?: string;
+  score?: number;
+  submittedCode?: string;
   violations: Array<{ type: string; timestamp: string; details?: string }>;
 }
 
@@ -70,12 +76,56 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    if (!fs.existsSync(RECORDINGS_DIR)) {
-      return NextResponse.json({ recordings: [] });
-    }
-
-    const files = fs.readdirSync(RECORDINGS_DIR).filter((f) => f.endsWith('.webm'));
+    const files = fs.existsSync(RECORDINGS_DIR)
+      ? fs.readdirSync(RECORDINGS_DIR).filter((f) => f.endsWith('.webm'))
+      : [];
     const sessionMap = new Map<string, RecordingEntry>();
+
+    const enrichSession = (
+      sessionId: string,
+      fallbackTime: string,
+      session?: Record<string, any>
+    ): RecordingEntry => {
+      const fallbackParts = sessionId.match(/^proc_(asg_[^_]+_[^_]+)_(.+)$/);
+      const resolvedAssignmentId = session?.assignmentId || fallbackParts?.[1] || 'Unknown';
+      const resolvedLearnerId = session?.learnerId || fallbackParts?.[2] || 'Unknown';
+      const learner = resolvedLearnerId !== 'Unknown' ? db.getUserById(resolvedLearnerId) : null;
+      const assignment = resolvedAssignmentId !== 'Unknown' ? db.getAssignmentById(resolvedAssignmentId) : null;
+      const course = assignment?.courseId ? db.getCourseById(assignment.courseId) : null;
+      const learnerRecord = assignment?.learners?.find((l) => l.learnerId === resolvedLearnerId);
+      const latestSub = Array.from(db.submissions.values())
+        .filter((s) => s.assignmentId === resolvedAssignmentId && s.learnerId === resolvedLearnerId)
+        .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())[0];
+
+      const rawEvents = Array.isArray(session?.events)
+        ? session.events
+        : Array.isArray(session?.violations)
+        ? session.violations
+        : [];
+      const events = rawEvents.map((ev: any) => ({
+        type: ev.eventType || ev.type || 'VIOLATION',
+        timestamp: ev.timestamp || ev.createdAt || fallbackTime,
+        details: ev.notes || ev.details || ev.severity,
+      }));
+
+      return {
+        sessionId,
+        webcamSize: 0,
+        screenSize: 0,
+        updatedAt: fallbackTime,
+        learnerId: resolvedLearnerId,
+        learnerName: learner?.name || resolvedLearnerId,
+        learnerEmail: learner?.email,
+        assignmentId: resolvedAssignmentId,
+        assignmentTitle: assignment?.title || resolvedAssignmentId,
+        courseTitle: course?.title,
+        startTime: session?.startedAt || session?.startTime || fallbackTime,
+        submissionStatus: learnerRecord?.status || session?.status,
+        score: learnerRecord?.score,
+        submittedCode: latestSub?.code,
+        violations: events,
+      };
+    };
 
     for (const file of files) {
       const match = file.match(/^(.+)_(webcam|screen)\.webm$/);
@@ -85,36 +135,7 @@ export async function GET(req: NextRequest) {
       const stat = fs.statSync(fullPath);
 
       const session = db.proctoringSessions.get(sessionId) as Record<string, any> | undefined;
-      const learner = session?.learnerId ? db.getUserById(session.learnerId) : null;
-      const rawEvents = (db as any).proctoringEvents?.values?.()
-        ? Array.from((db as any).proctoringEvents.values())
-        : Array.isArray(session?.violations)
-        ? session.violations
-        : [];
-      const events = rawEvents
-        .filter(
-          (ev: any) =>
-            !ev.sessionId ||
-            ev.sessionId === sessionId ||
-            (session && ev.assignmentId === session.assignmentId && ev.learnerId === session.learnerId)
-        )
-        .map((ev: any) => ({
-          type: ev.eventType || ev.type || 'VIOLATION',
-          timestamp: ev.timestamp || ev.createdAt || stat.birthtime.toISOString(),
-          details: ev.notes || ev.details || ev.severity,
-        }));
-
-      const existing: RecordingEntry = sessionMap.get(sessionId) || {
-        sessionId,
-        webcamSize: 0,
-        screenSize: 0,
-        updatedAt: stat.mtime.toISOString(),
-        learnerId: session?.learnerId || 'Unknown',
-        learnerName: learner?.name || session?.learnerId || 'Unknown Learner',
-        assignmentId: session?.assignmentId || 'Unknown',
-        startTime: session?.startedAt || session?.startTime || stat.birthtime.toISOString(),
-        violations: events,
-      };
+      const existing = sessionMap.get(sessionId) || enrichSession(sessionId, stat.mtime.toISOString(), session);
 
       if (kind === 'webcam') {
         existing.webcamFile = file;
@@ -127,6 +148,15 @@ export async function GET(req: NextRequest) {
         existing.updatedAt = stat.mtime.toISOString();
       }
       sessionMap.set(sessionId, existing);
+    }
+
+    // Also include proctoring sessions from DB even if video chunks weren't saved yet
+    for (const [sid, sess] of db.proctoringSessions.entries()) {
+      const sAny = sess as Record<string, any>;
+      const mappedId = `proc_${sAny.assignmentId}_${sAny.learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+      if (!sessionMap.has(mappedId) && !sessionMap.has(sid)) {
+        sessionMap.set(mappedId, enrichSession(mappedId, sAny.startedAt || new Date().toISOString(), sAny));
+      }
     }
 
     const recordings = Array.from(sessionMap.values()).sort(
