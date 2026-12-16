@@ -41,6 +41,7 @@ export default function SetAssignment({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Search & Filter state for problem library
+  const [problemTrack, setProblemTrack] = useState<'ALL' | 'PROGRAMMING' | 'DATA_SCIENCE'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedDifficulty, setSelectedDifficulty] = useState('ALL');
@@ -209,12 +210,18 @@ export default function SetAssignment({
   // Filter problem library based on search and selected filters
   const categories = Array.from(new Set(availableQuestions.map(q => q.category).filter(Boolean)));
 
+  const isDsQuestion = (q: Question) =>
+    q.category === 'Data Science' || q.category === 'Machine Learning';
+
   const filteredQuestions = availableQuestions.filter(q => {
     const qText = `${q.title} ${q.category} ${q.description || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
+    const matchesTrack =
+      problemTrack === 'ALL' ||
+      (problemTrack === 'DATA_SCIENCE' ? isDsQuestion(q) : !isDsQuestion(q));
     const matchesSearch = !searchQuery.trim() || qText.includes(searchQuery.toLowerCase().trim());
     const matchesCategory = selectedCategory === 'ALL' || q.category === selectedCategory;
     const matchesDifficulty = selectedDifficulty === 'ALL' || q.difficulty?.toLowerCase() === selectedDifficulty.toLowerCase();
-    return matchesSearch && matchesCategory && matchesDifficulty;
+    return matchesTrack && matchesSearch && matchesCategory && matchesDifficulty;
   });
 
   return (
@@ -642,6 +649,43 @@ export default function SetAssignment({
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                 {selectedQuestions.length} selected
               </span>
+            </div>
+
+            {/* Track Switcher: All | Programming | Data Science & ML */}
+            <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 w-fit">
+              <button
+                type="button"
+                onClick={() => setProblemTrack('ALL')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  problemTrack === 'ALL'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                All Problems
+              </button>
+              <button
+                type="button"
+                onClick={() => setProblemTrack('PROGRAMMING')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  problemTrack === 'PROGRAMMING'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Programming
+              </button>
+              <button
+                type="button"
+                onClick={() => setProblemTrack('DATA_SCIENCE')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  problemTrack === 'DATA_SCIENCE'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Data Science & ML
+              </button>
             </div>
 
             {/* Filter Controls Bar */}
