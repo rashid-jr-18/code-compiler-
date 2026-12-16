@@ -979,6 +979,31 @@
       ],
       "createdAt": "2026-12-15T05:29:56.012Z",
       "updatedAt": "2026-12-15T05:29:56.012Z"
+    },
+    {
+      "id": "q_ds_iris",
+      "title": "Iris Flower Classification",
+      "description": "Load the Iris dataset from sklearn.datasets, train a DecisionTreeClassifier(max_depth=3), print Accuracy: value, and plot a scatter chart of Sepal Length vs Width using matplotlib.",
+      "difficulty": "Easy",
+      "category": "Machine Learning",
+      "supportedLanguages": [
+        71
+      ],
+      "timeLimit": 15,
+      "memoryLimit": 512,
+      "sampleInput": "",
+      "sampleOutput": "Accuracy: 0.97",
+      "testCases": [
+        {
+          "id": "tc_iris_1",
+          "input": "",
+          "expectedOutput": "Accuracy:",
+          "isHidden": false,
+          "points": 100
+        }
+      ],
+      "createdAt": "2026-12-16T07:13:13.917Z",
+      "updatedAt": "2026-12-16T07:13:13.917Z"
     }
   ],
   "containers": [
