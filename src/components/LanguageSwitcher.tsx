@@ -29,7 +29,7 @@ const ID_TO_PISTON_LANG: Record<number, { pistonId: string; label?: string }> = 
   62: { pistonId: 'java', label: 'Java' },
   63: { pistonId: 'javascript', label: 'JavaScript' },
   74: { pistonId: 'typescript', label: 'TypeScript' },
-  51: { pistonId: 'csharp', label: 'C#' },
+  51: { pistonId: 'csharp.net', label: 'C#' },
   50: { pistonId: 'c', label: 'C' },
   60: { pistonId: 'go', label: 'Go' },
   78: { pistonId: 'kotlin', label: 'Kotlin' },
@@ -109,18 +109,37 @@ export default function LanguageSwitcher({
     return map;
   }, [runtimes]);
 
-  // Filter languages by live runtimes (keep HTML in-browser; single Python3 only)
+  // Standard LeetCode-style language IDs (plus HTML & SQL)
+  const STANDARD_IDS = new Set([71, 54, 50, 62, 63, 74, 51, 60, 73, 78, 83, 72, 68, 90, 81, 57, 58, 82, 46, 100]);
+
+  // Filter languages by live runtimes (keep HTML in-browser; standard languages only)
   const availableLanguages = useMemo(() => {
-    const base =
-      supportedLanguages && supportedLanguages.length > 0
-        ? LANGUAGES.filter((lang) => supportedLanguages.includes(lang.id))
-        : LANGUAGES.filter((lang) => lang.id !== 70); // Single Python3 only (exclude Python 2)
+    const hasSpecificSubset =
+      supportedLanguages && supportedLanguages.length > 0 && supportedLanguages.length < 25;
+    const base = hasSpecificSubset
+      ? LANGUAGES.filter((lang) => supportedLanguages.includes(lang.id))
+      : LANGUAGES.filter((lang) => STANDARD_IDS.has(lang.id));
 
     if (!runtimes || runtimes.length === 0) {
-      return base;
+      const seenFallback = new Set<string>();
+      return base
+        .map((lang) => {
+          const mapping = ID_TO_PISTON_LANG[lang.id];
+          return {
+            ...lang,
+            name: mapping?.label || lang.name.replace(/\s*\(.*?\)/g, '').trim(),
+          };
+        })
+        .filter((lang) => {
+          const mapping = ID_TO_PISTON_LANG[lang.id];
+          const key = (mapping?.pistonId || lang.name).toLowerCase();
+          if (seenFallback.has(key)) return false;
+          seenFallback.add(key);
+          return true;
+        });
     }
 
-    return base
+    const mapped = base
       .filter((lang) => {
         if (lang.id === 100 || lang.extension === 'html') return true; // Browser-rendered HTML/CSS/JS
         const mapping = ID_TO_PISTON_LANG[lang.id];
@@ -135,6 +154,16 @@ export default function LanguageSwitcher({
           name: cleanName,
         };
       });
+
+    // Deduplicate so each language (e.g., C++, Java, C, C#) appears only once
+    const seen = new Set<string>();
+    return mapped.filter((lang) => {
+      const mapping = ID_TO_PISTON_LANG[lang.id];
+      const key = (mapping?.pistonId || lang.name).toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }, [supportedLanguages, runtimes, runtimeVersionMap]);
 
   // Auto-sync if selected language is not supported or not installed

@@ -40,9 +40,9 @@ export const LANGUAGE_ID_TO_PISTON: Record<number, { language: string; version: 
   1: { language: 'c', version: '10.2.0', extension: 'c' },
 
   // C#
-  51: { language: 'csharp', version: '6.12.0', extension: 'cs' },
-  22: { language: 'csharp', version: '6.12.0', extension: 'cs' },
-  21: { language: 'csharp', version: '6.12.0', extension: 'cs' },
+  51: { language: 'csharp.net', version: '5.0.201', extension: 'cs' },
+  22: { language: 'csharp.net', version: '5.0.201', extension: 'cs' },
+  21: { language: 'csharp.net', version: '5.0.201', extension: 'cs' },
 
   // Go, Rust, PHP, Ruby
   60: { language: 'go', version: '1.16.2', extension: 'go' },
@@ -54,7 +54,7 @@ export const LANGUAGE_ID_TO_PISTON: Record<number, { language: string; version: 
   46: { language: 'bash', version: '5.2.0', extension: 'sh' },
   85: { language: 'perl', version: '5.36.0', extension: 'pl' },
   64: { language: 'lua', version: '5.4.4', extension: 'lua' },
-  80: { language: 'r', version: '4.1.1', extension: 'r' },
+  80: { language: 'rscript', version: '4.1.1', extension: 'r' },
   82: { language: 'sqlite3', version: '3.36.0', extension: 'sql' },
 
   // Others
@@ -68,8 +68,8 @@ export const LANGUAGE_ID_TO_PISTON: Record<number, { language: string; version: 
   90: { language: 'dart', version: '2.19.6', extension: 'dart' },
 
   // Additional Compilers & Interpreters (58 languages total)
-  87: { language: 'fsharp', version: '5.0.201', extension: 'fs' },
-  24: { language: 'fsharp', version: '5.0.201', extension: 'fsx' },
+  87: { language: 'fsharp.net', version: '5.0.201', extension: 'fs' },
+  24: { language: 'fsharp.net', version: '5.0.201', extension: 'fsx' },
   59: { language: 'fortran', version: '10.2.0', extension: 'f90' },
   67: { language: 'pascal', version: '3.2.2', extension: 'pas' },
   56: { language: 'd', version: '2.102.2', extension: 'd' },
@@ -82,7 +82,7 @@ export const LANGUAGE_ID_TO_PISTON: Record<number, { language: string; version: 
   77: { language: 'cobol', version: '3.1.2', extension: 'cob' },
   55: { language: 'lisp', version: '2.1.2', extension: 'lisp' },
   45: { language: 'nasm', version: '2.15.5', extension: 'asm' },
-  47: { language: 'basic', version: '1.08.1', extension: 'bas' },
+  47: { language: 'freebasic', version: '1.9.0', extension: 'bas' },
   65: { language: 'ocaml', version: '4.12.0', extension: 'ml' },
   66: { language: 'octave', version: '6.2.0', extension: 'm' },
   11: { language: 'bosque', version: 'latest', extension: 'bsq' },

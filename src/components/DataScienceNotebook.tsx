@@ -10,7 +10,6 @@ import {
   Trash2,
   RotateCcw,
   Download,
-  Sparkles,
   Loader2,
   Terminal,
   BarChart2,
@@ -28,90 +27,6 @@ interface NotebookCell {
   executionCount: number | null;
 }
 
-const TEMPLATES: Record<string, { label: string; cells: string[] }> = {
-  regression: {
-    label: 'Linear Regression & Plot',
-    cells: [
-      `import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import r2_score
-
-# Sample housing data
-rng = np.random.default_rng(42)
-df = pd.DataFrame({"area": rng.uniform(500, 2500, 120)})
-df["rooms"] = (df["area"] / 600 + rng.normal(0, 0.5, 120)).round()
-df["price"] = df["area"] * 50 + df["rooms"] * 3000 + rng.normal(0, 8000, 120)
-
-X, y = df[["area", "rooms"]], df["price"]
-model = LinearRegression().fit(X, y)
-df["predicted"] = model.predict(X)
-print(f"R2 Score: {r2_score(y, df['predicted']):.2f}")
-print(df.head())
-
-plt.figure(figsize=(8, 4.5))
-sns.regplot(data=df, x="area", y="price", line_kws={"color": "#ef4444"})
-plt.title("Area vs Price (Linear Regression)")
-plt.xlabel("Area (sq ft)")
-plt.ylabel("Price ($)")
-plt.grid(alpha=0.25)
-plt.show()`,
-    ],
-  },
-  pandas: {
-    label: 'Pandas Sales EDA',
-    cells: [
-      `import pandas as pd
-import matplotlib.pyplot as plt
-
-data = {
-    "Region": ["North", "South", "East", "West", "North", "South", "East", "West"],
-    "Quarter": ["Q1", "Q1", "Q1", "Q1", "Q2", "Q2", "Q2", "Q2"],
-    "Revenue": [42000, 38000, 51000, 29000, 48000, 44000, 56000, 35000],
-}
-df = pd.DataFrame(data)
-summary = df.groupby("Region")["Revenue"].agg(["sum", "mean"]).round(2)
-print(summary)
-
-plt.figure(figsize=(7, 4))
-summary["sum"].plot(kind="bar", color=["#2563eb", "#0ea5e9", "#10b981", "#f59e0b"])
-plt.title("Total Revenue by Region")
-plt.ylabel("Revenue ($)")
-plt.xticks(rotation=0)
-plt.grid(axis="y", alpha=0.25)
-plt.show()`,
-    ],
-  },
-  kmeans: {
-    label: 'K-Means Clustering',
-    cells: [
-      `import numpy as np
-import matplotlib.pyplot as plt
-from sklearn.cluster import KMeans
-
-rng = np.random.default_rng(7)
-X = np.vstack([
-    rng.normal([2, 2], 0.6, (40, 2)),
-    rng.normal([7, 7], 0.7, (40, 2)),
-    rng.normal([2, 8], 0.6, (40, 2)),
-])
-
-kmeans = KMeans(n_clusters=3, n_init=10, random_state=42).fit(X)
-print("Cluster centers:\\n", kmeans.cluster_centers_.round(2))
-
-plt.figure(figsize=(7, 4.5))
-plt.scatter(X[:, 0], X[:, 1], c=kmeans.labels_, cmap="viridis", s=45, alpha=0.85)
-plt.scatter(kmeans.cluster_centers_[:, 0], kmeans.cluster_centers_[:, 1], c="red", marker="X", s=180, label="Centroids")
-plt.title("Customer Segmentation (K-Means)")
-plt.legend()
-plt.grid(alpha=0.25)
-plt.show()`,
-    ],
-  },
-};
-
 function makeCell(code: string): NotebookCell {
   return {
     id: `cell_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -126,11 +41,10 @@ function makeCell(code: string): NotebookCell {
 
 export default function DataScienceNotebook() {
   const { theme } = useTheme();
-  const [cells, setCells] = useState<NotebookCell[]>(() =>
-    TEMPLATES.regression.cells.map(makeCell)
-  );
+  const [cells, setCells] = useState<NotebookCell[]>(() => [
+    makeCell('# Write your Python Data Science / ML code here\n'),
+  ]);
   const [execCounter, setExecCounter] = useState(1);
-  const [activeTemplate, setActiveTemplate] = useState<string>('regression');
 
   const runCell = async (cellId: string) => {
     const target = cells.find(c => c.id === cellId);
@@ -186,13 +100,6 @@ export default function DataScienceNotebook() {
     }
   };
 
-  const loadTemplate = (key: string) => {
-    const tpl = TEMPLATES[key];
-    if (!tpl) return;
-    setActiveTemplate(key);
-    setCells(tpl.cells.map(makeCell));
-  };
-
   const addCell = () => {
     setCells(prev => [...prev, makeCell('# Write Python Data Science code here\n')]);
   };
@@ -211,13 +118,13 @@ export default function DataScienceNotebook() {
   return (
     <div className="space-y-4">
       {/* Notebook Header Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xs">
             <BarChart2 size={20} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                 Data Science & ML Notebook
               </h1>
@@ -232,24 +139,6 @@ export default function DataScienceNotebook() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Template Selector */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
-            {Object.entries(TEMPLATES).map(([key, tpl]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => loadTemplate(key)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                  activeTemplate === key
-                    ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-2xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tpl.label}
-              </button>
-            ))}
-          </div>
-
           <Button
             onClick={runAllCells}
             size="sm"
@@ -282,7 +171,7 @@ export default function DataScienceNotebook() {
       {/* Notebook Cells */}
       <div className="space-y-4">
         {cells.map((cell) => {
-          const lineCount = Math.max(4, Math.min(24, cell.code.split('\n').length + 1));
+          const lineCount = Math.max(6, Math.min(24, cell.code.split('\n').length + 1));
           const editorHeight = lineCount * 20;
 
           return (
@@ -410,14 +299,6 @@ export default function DataScienceNotebook() {
             </div>
           );
         })}
-      </div>
-
-      {/* Note on multi-cell state */}
-      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 px-1">
-        <Sparkles size={13} className="text-emerald-500 shrink-0" />
-        <span>
-          Tip: Each cell runs in an isolated 15s sandbox—include your imports and dataset setup in the cell you run.
-        </span>
       </div>
     </div>
   );

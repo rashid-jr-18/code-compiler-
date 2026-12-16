@@ -77,6 +77,7 @@ export default function LearnerAssignmentSolver({
   const [runOutput, setRunOutput] = useState<{ 
     stdout?: string | null; 
     stderr?: string | null; 
+    images?: string[];
     status?: string;
     overallStatus?: string;
     passedTests?: number;
@@ -376,6 +377,34 @@ SELECT * FROM table_name;
       : [];
 
     try {
+      const isDataScienceQuestion =
+        question?.category === 'Machine Learning' || question?.category === 'Data Science';
+
+      if (isDataScienceQuestion) {
+        const res = await fetch('/compiler/api/notebook/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code }),
+        });
+        const dsData = await res.json();
+        if (!res.ok) throw new Error(dsData.error || dsData.stderr || 'Execution failed');
+
+        setRunOutput({
+          stdout: dsData.stdout || '',
+          stderr: dsData.stderr || '',
+          images: Array.isArray(dsData.images) ? dsData.images : [],
+          status: dsData.stderr ? 'Error' : 'Accepted',
+          overallStatus: dsData.stderr ? 'Runtime Error' : 'Accepted',
+        });
+        setIsOutputDrawerOpen(true);
+        if (dsData.stderr) {
+          toast.error('Execution error', { id: toastId });
+        } else {
+          toast.success('Data Science cell executed', { id: toastId });
+        }
+        return;
+      }
+
       const res = await fetch('/compiler/api/code/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1222,8 +1251,24 @@ SELECT * FROM table_name;
                         {runOutput.stderr}
                       </pre>
                     )}
-                    {!runOutput?.stdout && !runOutput?.stderr && (
+                    {!runOutput?.stdout && !runOutput?.stderr && (!runOutput?.images || runOutput.images.length === 0) && (
                       <span className="text-slate-400 italic">Program produced no output.</span>
+                    )}
+                    {runOutput?.images && runOutput.images.length > 0 && (
+                      <div className="mt-3 space-y-3">
+                        {runOutput.images.map((imgSrc, idx) => (
+                          <div
+                            key={idx}
+                            className="bg-white rounded-lg border border-slate-200 dark:border-slate-700 p-2 flex justify-center"
+                          >
+                            <img
+                              src={imgSrc}
+                              alt={`Chart ${idx + 1}`}
+                              className="max-w-full max-h-72 object-contain rounded"
+                            />
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </>
                 )}
