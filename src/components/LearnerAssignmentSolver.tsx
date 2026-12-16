@@ -41,6 +41,7 @@ import EditorSettingsModal from '@/components/EditorSettingsModal';
 import DebugModal from '@/components/DebugModal';
 import { registerMonacoThemes } from '@/lib/monaco-themes';
 import WebPreview from '@/components/WebPreview';
+import DataScienceNotebook from '@/components/DataScienceNotebook';
 import SqlResultTable from '@/components/SqlResultTable';
 import ResizableSplitPane from '@/components/ui/ResizableSplitPane';
 import { useCameraProctoring } from '@/hooks/useCameraProctoring';
@@ -1111,6 +1112,8 @@ SELECT * FROM table_name;
               <WebPreview htmlCode={code} />
             </div>
           </div>
+        ) : (question?.category === 'Machine Learning' || question?.category === 'Data Science') ? (
+          <DataScienceNotebook compact initialCode={code} onCodeChange={setCode} />
         ) : (
           /* Standard Monaco Editor */
           <div className="flex-1 min-h-0 overflow-hidden">

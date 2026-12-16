@@ -39,10 +39,24 @@ function makeCell(code: string): NotebookCell {
   };
 }
 
-export default function DataScienceNotebook() {
+interface DataScienceNotebookProps {
+  initialCode?: string;
+  onCodeChange?: (combinedCode: string) => void;
+  compact?: boolean;
+}
+
+export default function DataScienceNotebook({
+  initialCode,
+  onCodeChange,
+  compact = false,
+}: DataScienceNotebookProps) {
   const { theme } = useTheme();
   const [cells, setCells] = useState<NotebookCell[]>(() => [
-    makeCell('# Write your Python Data Science / ML code here\n'),
+    makeCell(
+      initialCode && !initialCode.includes('def solve():')
+        ? initialCode
+        : '# Write your Python Data Science / ML code here\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n'
+    ),
   ]);
   const [execCounter, setExecCounter] = useState(1);
 
@@ -116,57 +130,93 @@ export default function DataScienceNotebook() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className={compact ? 'space-y-3 h-full overflow-y-auto p-3' : 'space-y-4'}>
       {/* Notebook Header Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xs">
-            <BarChart2 size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                Data Science & ML Notebook
-              </h1>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                Python 3.11 • numpy • pandas • matplotlib • seaborn • sklearn
-              </span>
+      {!compact ? (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xs">
+              <BarChart2 size={20} />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Run interactive Python cells with inline chart rendering via <code className="text-emerald-600 dark:text-emerald-400">plt.show()</code>
-            </p>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  Data Science & ML Notebook
+                </h1>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  Python 3.11 • numpy • pandas • matplotlib • seaborn • sklearn
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Run interactive Python cells with inline chart rendering via <code className="text-emerald-600 dark:text-emerald-400">plt.show()</code>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onClick={runAllCells}
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1.5 cursor-pointer"
+            >
+              <Play size={13} />
+              Run All
+            </Button>
+            <Button
+              onClick={addCell}
+              size="sm"
+              variant="outline"
+              className="text-xs font-semibold gap-1.5 cursor-pointer"
+            >
+              <Plus size={13} />
+              Add Cell
+            </Button>
+            <Button
+              onClick={clearOutputs}
+              size="sm"
+              variant="outline"
+              className="text-xs font-semibold gap-1.5 cursor-pointer"
+            >
+              <RotateCcw size={13} />
+              Clear
+            </Button>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            onClick={runAllCells}
-            size="sm"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1.5 cursor-pointer"
-          >
-            <Play size={13} />
-            Run All
-          </Button>
-          <Button
-            onClick={addCell}
-            size="sm"
-            variant="outline"
-            className="text-xs font-semibold gap-1.5 cursor-pointer"
-          >
-            <Plus size={13} />
-            Add Cell
-          </Button>
-          <Button
-            onClick={clearOutputs}
-            size="sm"
-            variant="outline"
-            className="text-xs font-semibold gap-1.5 cursor-pointer"
-          >
-            <RotateCcw size={13} />
-            Clear
-          </Button>
+      ) : (
+        <div className="flex items-center justify-between gap-2 pb-1">
+          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-800">
+            Data Science Notebook • plt.show() enabled
+          </span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              onClick={runAllCells}
+              size="sm"
+              className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1 cursor-pointer"
+            >
+              <Play size={12} />
+              Run All
+            </Button>
+            <Button
+              onClick={addCell}
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
+            >
+              <Plus size={12} />
+              Add Cell
+            </Button>
+            <Button
+              onClick={clearOutputs}
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
+            >
+              <RotateCcw size={12} />
+              Clear
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Notebook Cells */}
       <div className="space-y-4">
@@ -228,9 +278,13 @@ export default function DataScienceNotebook() {
                   theme={theme === 'dark' ? 'vs-dark' : 'light'}
                   value={cell.code}
                   onChange={(val) =>
-                    setCells(prev =>
-                      prev.map(c => (c.id === cell.id ? { ...c, code: val || '' } : c))
-                    )
+                    setCells(prev => {
+                      const next = prev.map(c => (c.id === cell.id ? { ...c, code: val || '' } : c));
+                      if (onCodeChange) {
+                        onCodeChange(next.map(c => c.code).join('\n\n'));
+                      }
+                      return next;
+                    })
                   }
                   options={{
                     minimap: { enabled: false },
