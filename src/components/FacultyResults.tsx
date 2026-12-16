@@ -481,26 +481,6 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
                           </Button>
                         )}
 
-                        {item.proctoringSession && (
-                          <Button
-                            onClick={() => {
-                              setInspectItem(item);
-                              setInspectTab('proctoring');
-                            }}
-                            variant="outline"
-                            size="sm"
-                            className={`text-xs gap-1 font-medium ${
-                              item.proctoringSession.totalViolations > 0
-                                ? 'border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-400'
-                                : 'border-blue-200 text-blue-700 bg-blue-50 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-400'
-                            }`}
-                            title="View Proctoring Snapshots & Integrity Timeline"
-                          >
-                            <Camera size={12} />
-                            <span>Evidence ({item.proctoringSession.events?.filter(e => e.evidenceImageUrl).length || 0})</span>
-                          </Button>
-                        )}
-
                         <Button
                           onClick={() => handleExportToGradebook(item)}
                           disabled={!item.reviewed || exportingId === item.id}

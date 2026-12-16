@@ -612,6 +612,7 @@ SELECT * FROM table_name;
   });
 
   // Continuous Full-Session Video Recording (Webcam + Exam Screen)
+  const [isPickingScreen, setIsPickingScreen] = useState(false);
   const isPickingScreenRef = useRef(false);
   const recordingSessionId = `proc_${assignment.id}_${learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
   const { stopRecording } = useSessionRecording({
@@ -621,6 +622,7 @@ SELECT * FROM table_name;
     enabled: isPreCheckDone && Boolean(proctoringConfig?.enableCamera || proctoringConfig?.enableKiosk),
     onPickingScreenChange: (picking) => {
       isPickingScreenRef.current = picking;
+      setIsPickingScreen(picking);
     },
   });
 
@@ -779,7 +781,7 @@ SELECT * FROM table_name;
 
   const { violationCount, enterFullscreen } = useKioskMode({
     enabled: proctoringConfig?.enableKiosk || false,
-    isActive: isPreCheckDone && !submissionFeedback,
+    isActive: isPreCheckDone && !submissionFeedback && !isPickingScreen,
     violationLimit: proctoringConfig?.violationLimit || 3,
     onViolation: handleViolation,
     onLimitExceeded: handleLimitExceeded
