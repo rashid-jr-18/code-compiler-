@@ -612,12 +612,16 @@ SELECT * FROM table_name;
   });
 
   // Continuous Full-Session Video Recording (Webcam + Exam Screen)
+  const isPickingScreenRef = useRef(false);
   const recordingSessionId = `proc_${assignment.id}_${learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
   const { stopRecording } = useSessionRecording({
     sessionId: recordingSessionId,
     learnerId,
     webcamStream: stream,
     enabled: isPreCheckDone && Boolean(proctoringConfig?.enableCamera || proctoringConfig?.enableKiosk),
+    onPickingScreenChange: (picking) => {
+      isPickingScreenRef.current = picking;
+    },
   });
 
   const handleSafeExit = () => {
@@ -638,6 +642,9 @@ SELECT * FROM table_name;
   // Handle recorded violations from Kiosk or camera events
   const handleViolation = useCallback(
     async (eventType: ProctoringEventType, severity: 'WARNING' | 'CRITICAL', message: string) => {
+      // Ignore browser focus/fullscreen events caused by the native Screen Share picker popup
+      if (isPickingScreenRef.current) return;
+
       // Pop open the warning modal for learner attention
       setLastViolationReason(message);
       setIsViolationModalOpen(true);

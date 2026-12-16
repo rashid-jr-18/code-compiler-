@@ -12,6 +12,8 @@ import {
   User,
   Play,
   AlertTriangle,
+  Lock,
+  LogOut,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -57,6 +59,11 @@ export default function ProctoringRecordingsPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
 
   const screenVideoRef = useRef<HTMLVideoElement>(null);
@@ -66,15 +73,17 @@ export default function ProctoringRecordingsPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/compiler/api/proctoring/recording', {
-        headers: {
-          'x-user-role': 'FACULTY',
-        },
-      });
+      const res = await fetch('/compiler/api/proctoring/recording');
+      if (res.status === 401 || res.status === 403) {
+        setNeedsLogin(true);
+        setLoading(false);
+        return;
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || `Access denied (${res.status})`);
       }
+      setNeedsLogin(false);
       const data = await res.json();
       const list: RecordingSession[] = data.recordings || [];
       setRecordings(list);
@@ -86,6 +95,37 @@ export default function ProctoringRecordingsPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    setIsLoggingIn(true);
+    try {
+      const res = await fetch('/compiler/api/proctoring/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Login failed');
+      }
+      setPassword('');
+      setNeedsLogin(false);
+      await fetchRecordings();
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch('/compiler/api/proctoring/auth', { method: 'DELETE' });
+    setRecordings([]);
+    setSelected(null);
+    setNeedsLogin(true);
   };
 
   useEffect(() => {
@@ -116,6 +156,67 @@ export default function ProctoringRecordingsPage() {
       r.assignmentId.toLowerCase().includes(search.toLowerCase()) ||
       r.sessionId.toLowerCase().includes(search.toLowerCase())
   );
+
+  if (needsLogin) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+              <Lock size={20} />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-white">University Proctor Portal</h1>
+              <p className="text-xs text-slate-400">Sign in to review exam recordings & violations</p>
+            </div>
+          </div>
+
+          {loginError && (
+            <div className="bg-rose-950/40 border border-rose-800 text-rose-300 rounded-lg p-3 text-xs flex items-center gap-2">
+              <AlertTriangle size={14} className="shrink-0" />
+              <span>{loginError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
+              <input
+                type="text"
+                required
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter instructor/admin username"
+                className="w-full px-3 py-2 text-sm bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="w-full px-3 py-2 text-sm bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={isLoggingIn}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 text-sm cursor-pointer"
+            >
+              {isLoggingIn ? 'Signing in...' : 'Sign In'}
+            </Button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-6">
@@ -153,6 +254,15 @@ export default function ProctoringRecordingsPage() {
             >
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               Refresh
+            </Button>
+            <Button
+              onClick={handleLogout}
+              variant="outline"
+              size="sm"
+              className="border-slate-700 bg-slate-800 text-rose-300 hover:bg-rose-950/50 text-xs gap-1.5 cursor-pointer"
+            >
+              <LogOut size={13} />
+              Sign Out
             </Button>
           </div>
         </div>

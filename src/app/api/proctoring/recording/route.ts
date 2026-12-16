@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { requireAuth } from '@/lib/auth';
+import { requireAuth, getAuthenticatedUser } from '@/lib/auth';
+import { verifyProctorToken } from '@/lib/proctor-auth';
 import { db } from '@/lib/db';
 
 const RECORDINGS_DIR = path.resolve(process.cwd(), 'data', 'proctoring', 'recordings');
@@ -57,10 +58,15 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = requireAuth(req);
-  if (auth instanceof NextResponse) return auth;
-  if (auth.user.role !== 'FACULTY' && auth.user.role !== 'ADMIN') {
-    return NextResponse.json({ error: 'Forbidden: Instructor access required' }, { status: 403 });
+  const portalUser = verifyProctorToken(req);
+  if (!portalUser) {
+    const user = getAuthenticatedUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+    if (user.role !== 'FACULTY' && user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Instructor access required' }, { status: 403 });
+    }
   }
 
   try {

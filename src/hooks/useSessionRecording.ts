@@ -7,6 +7,7 @@ interface UseSessionRecordingOptions {
   learnerId: string;
   webcamStream: MediaStream | null;
   enabled: boolean;
+  onPickingScreenChange?: (picking: boolean) => void;
 }
 
 export function useSessionRecording({
@@ -14,6 +15,7 @@ export function useSessionRecording({
   learnerId,
   webcamStream,
   enabled,
+  onPickingScreenChange,
 }: UseSessionRecordingOptions) {
   const [isRecordingWebcam, setIsRecordingWebcam] = useState(false);
   const [isRecordingScreen, setIsRecordingScreen] = useState(false);
@@ -105,10 +107,12 @@ export function useSessionRecording({
     }
 
     let cancelled = false;
+    onPickingScreenChange?.(true);
 
     navigator.mediaDevices
       .getDisplayMedia({ video: true, audio: false })
       .then((displayStream) => {
+        setTimeout(() => onPickingScreenChange?.(false), 1200);
         if (cancelled) {
           displayStream.getTracks().forEach((t) => t.stop());
           return;
@@ -137,6 +141,7 @@ export function useSessionRecording({
         setIsRecordingScreen(true);
       })
       .catch((err) => {
+        setTimeout(() => onPickingScreenChange?.(false), 1200);
         console.warn('[Recording] Screen capture declined or unavailable:', err);
       });
 
