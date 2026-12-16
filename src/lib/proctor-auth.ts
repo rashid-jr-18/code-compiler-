@@ -99,3 +99,45 @@ export function verifyProctorToken(request: NextRequest): { username: string } |
     return null;
   }
 }
+
+export const LTI_TOKEN_COOKIE = 'lti_token';
+
+export function signLtiSessionToken(userId: string, role: string): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: userId,
+      role,
+      kind: 'LTI_SESSION',
+      exp: Date.now() + 24 * 60 * 60 * 1000, // 24 hours
+    })
+  ).toString('base64url');
+
+  const sig = crypto
+    .createHmac('sha256', getSigningSecret())
+    .update(payload)
+    .digest('base64url');
+
+  return `${payload}.${sig}`;
+}
+
+export function verifyLtiSessionToken(token: string | undefined): { userId: string; role: string } | null {
+  if (!token || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSigningSecret())
+    .update(payload)
+    .digest('base64url');
+
+  if (!safeEqualString(sig, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    if (parsed.kind !== 'LTI_SESSION' || !parsed.sub) return null;
+    return { userId: String(parsed.sub), role: String(parsed.role || 'LEARNER') };
+  } catch {
+    return null;
+  }
+}

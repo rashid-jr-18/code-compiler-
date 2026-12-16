@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldAlert, Camera, Lock, Clock, CheckCircle2, AlertTriangle, Eye, ArrowRight } from 'lucide-react';
+import { ShieldAlert, Camera, Lock, Clock, CheckCircle2, AlertTriangle, Eye, ArrowRight, Monitor } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ProctoringConfig } from '@/types';
 
@@ -15,6 +15,8 @@ interface ProctoringPreCheckModalProps {
   isStreaming: boolean;
   cameraError: string | null;
   onStartCamera: () => Promise<boolean>;
+  screenStream?: MediaStream | null;
+  onScreenStreamGranted?: (stream: MediaStream | null) => void;
   onConsentAndStart: () => void;
   onCancel: () => void;
   durationMinutes?: number;
@@ -29,12 +31,16 @@ export default function ProctoringPreCheckModal({
   isStreaming,
   cameraError,
   onStartCamera,
+  screenStream,
+  onScreenStreamGranted,
   onConsentAndStart,
   onCancel,
   durationMinutes
 }: ProctoringPreCheckModalProps) {
   const [consentGiven, setConsentGiven] = useState(false);
   const [isRequestingCamera, setIsRequestingCamera] = useState(false);
+  const [isRequestingScreen, setIsRequestingScreen] = useState(false);
+  const [screenError, setScreenError] = useState<string | null>(null);
   const internalPreviewRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -52,9 +58,43 @@ export default function ProctoringPreCheckModal({
     setIsRequestingCamera(false);
   };
 
+  const handleRequestScreenShare = async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) {
+      setScreenError('Screen sharing is not supported in this browser.');
+      return;
+    }
+    setIsRequestingScreen(true);
+    setScreenError(null);
+    try {
+      const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const track = display.getVideoTracks()[0];
+      const surface = track?.getSettings?.()?.displaySurface;
+      if (surface && surface !== 'monitor') {
+        display.getTracks().forEach((t) => t.stop());
+        onScreenStreamGranted?.(null);
+        setScreenError('Please select "Entire Screen" (not just a tab or window) to continue.');
+        setIsRequestingScreen(false);
+        return;
+      }
+      track?.addEventListener('ended', () => {
+        onScreenStreamGranted?.(null);
+      });
+      onScreenStreamGranted?.(display);
+    } catch {
+      onScreenStreamGranted?.(null);
+      setScreenError('Screen sharing is mandatory. Click "Share Entire Screen" and allow access.');
+    } finally {
+      setIsRequestingScreen(false);
+    }
+  };
+
+  const requiresScreenShare = Boolean(config.enableKiosk || config.enableCamera);
+  const isScreenReady = Boolean(screenStream && screenStream.getVideoTracks().some((t) => t.readyState === 'live'));
+
   const isReadyToStart =
     consentGiven &&
-    (!config.enableCamera || isStreaming);
+    (!config.enableCamera || isStreaming) &&
+    (!requiresScreenShare || isScreenReady);
 
   return (
     <AnimatePresence>
@@ -213,6 +253,41 @@ export default function ProctoringPreCheckModal({
                       </ol>
                     </div>
                   </div>
+                )}
+              </div>
+            )}
+
+            {/* Screen Share Section (Mandatory when proctoring is enabled) */}
+            {requiresScreenShare && (
+              <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    <Monitor className="w-4 h-4 text-indigo-500" />
+                    <span>Entire Screen Share (Mandatory)</span>
+                  </div>
+                  {isScreenReady ? (
+                    <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Screen Shared
+                    </span>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleRequestScreenShare}
+                      disabled={isRequestingScreen}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 h-7 cursor-pointer"
+                    >
+                      {isRequestingScreen ? 'Waiting...' : 'Share Entire Screen'}
+                    </Button>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  All learners must share their <strong>Entire Screen</strong> before entering Kiosk Mode. You cannot start the exam if cancelled.
+                </p>
+                {screenError && (
+                  <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    {screenError}
+                  </p>
                 )}
               </div>
             )}

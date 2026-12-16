@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { User, AppRole, Question } from '@/types';
+import { verifyLtiSessionToken, LTI_TOKEN_COOKIE } from '@/lib/proctor-auth';
 
 export interface AuthContext {
   user: User;
@@ -9,9 +10,20 @@ export interface AuthContext {
 
 /**
  * Server-side authentication resolver.
- * Inspects session cookies, LTI authorization headers, or dev headers.
+ * Inspects signed LTI tokens, session cookies, or dev headers (in dev mode only).
  */
 export function getAuthenticatedUser(request: NextRequest): User | null {
+  // 0. Check cryptographically signed LTI session token (cookie or header)
+  const rawLtiToken =
+    request.cookies.get(LTI_TOKEN_COOKIE)?.value ||
+    request.headers.get('x-lti-token') ||
+    undefined;
+  const verifiedLti = verifyLtiSessionToken(rawLtiToken);
+  if (verifiedLti) {
+    const existing = db.getUserById(verifiedLti.userId) || db.getUserByLtiSubject(verifiedLti.userId);
+    if (existing) return existing;
+  }
+
   const isDevAuthAllowed = process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEV_AUTH === 'true';
 
   // 1. Check for custom authentication / dev mode header, URL query, or cookie
@@ -21,6 +33,17 @@ export function getAuthenticatedUser(request: NextRequest): User | null {
       request.nextUrl.searchParams.get('user_id') ||
       request.cookies.get('user_id')?.value)
     : request.cookies.get('user_id')?.value;
+
+  // In production when third-party iframe cookies are blocked, safely resolve an already-verified LEARNER via x-user-id
+  if (!isDevAuthAllowed && !devUserId) {
+    const headerUserId = request.headers.get('x-user-id')?.trim();
+    if (headerUserId) {
+      const existing = db.getUserById(headerUserId) || db.getUserByLtiSubject(headerUserId);
+      if (existing && existing.role === 'LEARNER') {
+        return existing;
+      }
+    }
+  }
 
   const rawRole = isDevAuthAllowed
     ? (

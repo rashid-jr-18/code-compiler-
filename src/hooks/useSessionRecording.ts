@@ -6,23 +6,24 @@ interface UseSessionRecordingOptions {
   sessionId: string;
   learnerId: string;
   webcamStream: MediaStream | null;
+  screenStream: MediaStream | null;
   enabled: boolean;
-  onPickingScreenChange?: (picking: boolean) => void;
+  onScreenShareStopped?: () => void;
 }
 
 export function useSessionRecording({
   sessionId,
   learnerId,
   webcamStream,
+  screenStream,
   enabled,
-  onPickingScreenChange,
+  onScreenShareStopped,
 }: UseSessionRecordingOptions) {
   const [isRecordingWebcam, setIsRecordingWebcam] = useState(false);
   const [isRecordingScreen, setIsRecordingScreen] = useState(false);
 
   const webcamRecorderRef = useRef<MediaRecorder | null>(null);
   const screenRecorderRef = useRef<MediaRecorder | null>(null);
-  const screenStreamRef = useRef<MediaStream | null>(null);
 
   const uploadChunk = useCallback(
     async (kind: 'webcam' | 'screen', blob: Blob) => {
@@ -59,12 +60,11 @@ export function useSessionRecording({
     }
     screenRecorderRef.current = null;
 
-    if (screenStreamRef.current) {
-      screenStreamRef.current.getTracks().forEach((t) => t.stop());
-      screenStreamRef.current = null;
+    if (screenStream) {
+      screenStream.getTracks().forEach((t) => t.stop());
     }
     setIsRecordingScreen(false);
-  }, []);
+  }, [screenStream]);
 
   // Start Webcam Recording when webcamStream is ready
   useEffect(() => {
@@ -100,64 +100,47 @@ export function useSessionRecording({
     };
   }, [enabled, webcamStream, uploadChunk]);
 
-  // Start Exam Screen Recording when proctoring begins
+  // Start Screen Recording from pre-approved screenStream (obtained in PreCheckModal)
   useEffect(() => {
-    if (!enabled || typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) {
-      return;
+    if (!enabled || !screenStream || typeof MediaRecorder === 'undefined') return;
+
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+      ? 'video/webm;codecs=vp8'
+      : 'video/webm';
+
+    const videoTrack = screenStream.getVideoTracks()[0];
+    const handleEnded = () => {
+      setIsRecordingScreen(false);
+      onScreenShareStopped?.();
+    };
+    videoTrack?.addEventListener('ended', handleEnded);
+
+    try {
+      const recorder = new MediaRecorder(screenStream, {
+        mimeType,
+        videoBitsPerSecond: 350_000,
+      });
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          uploadChunk('screen', e.data);
+        }
+      };
+      recorder.start(5_000);
+      screenRecorderRef.current = recorder;
+      setIsRecordingScreen(true);
+    } catch (err) {
+      console.warn('[Recording] Screen MediaRecorder error:', err);
     }
 
-    let cancelled = false;
-    onPickingScreenChange?.(true);
-
-    navigator.mediaDevices
-      .getDisplayMedia({ video: true, audio: false })
-      .then((displayStream) => {
-        setTimeout(() => onPickingScreenChange?.(false), 1200);
-        if (cancelled) {
-          displayStream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        screenStreamRef.current = displayStream;
-
-        const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
-          ? 'video/webm;codecs=vp8'
-          : 'video/webm';
-
-        const recorder = new MediaRecorder(displayStream, {
-          mimeType,
-          videoBitsPerSecond: 350_000,
-        });
-        recorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) {
-            uploadChunk('screen', e.data);
-          }
-        };
-        displayStream.getVideoTracks()[0]?.addEventListener('ended', () => {
-          setIsRecordingScreen(false);
-        });
-
-        recorder.start(5_000);
-        screenRecorderRef.current = recorder;
-        setIsRecordingScreen(true);
-      })
-      .catch((err) => {
-        setTimeout(() => onPickingScreenChange?.(false), 1200);
-        console.warn('[Recording] Screen capture declined or unavailable:', err);
-      });
-
     return () => {
-      cancelled = true;
+      videoTrack?.removeEventListener('ended', handleEnded);
       if (screenRecorderRef.current && screenRecorderRef.current.state !== 'inactive') {
         screenRecorderRef.current.stop();
       }
       screenRecorderRef.current = null;
-      if (screenStreamRef.current) {
-        screenStreamRef.current.getTracks().forEach((t) => t.stop());
-        screenStreamRef.current = null;
-      }
       setIsRecordingScreen(false);
     };
-  }, [enabled, uploadChunk]);
+  }, [enabled, screenStream, uploadChunk, onScreenShareStopped]);
 
   return {
     isRecordingWebcam,

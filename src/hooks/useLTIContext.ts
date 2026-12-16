@@ -144,6 +144,29 @@ export const useLTIContext = (): LTIContext => {
         console.log('👉 Cookie Role:', getCookie('user_role'));
         console.log('👉 Raw Roles from Brightspace:', urlParams.get('raw_roles') || 'none');
         console.log('👉 Final UI Role:', userRole);
+        // Persist signed LTI token for iframe contexts where third-party cookies are blocked
+        const urlToken = urlParams.get('lti_token');
+        if (urlToken && typeof window !== 'undefined') {
+          sessionStorage.setItem('lti_token', urlToken);
+        }
+        const activeToken =
+          urlToken || (typeof window !== 'undefined' ? sessionStorage.getItem('lti_token') : null);
+        if (activeToken && typeof window !== 'undefined' && !(window as any).__ltiFetchPatched) {
+          const origFetch = window.fetch.bind(window);
+          window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+            const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+            if (urlStr.includes('/api/')) {
+              const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+              if (!headers.has('x-lti-token')) {
+                headers.set('x-lti-token', sessionStorage.getItem('lti_token') || activeToken);
+              }
+              return origFetch(input, { ...init, headers });
+            }
+            return origFetch(input, init);
+          };
+          (window as any).__ltiFetchPatched = true;
+        }
+
         // Only treat as direct assignment launch if the current URL actually contains assignment_id
         const assignmentId = urlParams.get('assignment_id') || undefined;
 

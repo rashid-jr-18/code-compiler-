@@ -612,18 +612,19 @@ SELECT * FROM table_name;
     snapshotIntervalSeconds: proctoringConfig?.snapshotIntervalSeconds || 30
   });
 
-  // Continuous Full-Session Video Recording (Webcam + Exam Screen)
-  const [isPickingScreen, setIsPickingScreen] = useState(false);
-  const isPickingScreenRef = useRef(false);
+  // Continuous Full-Session Video Recording (Webcam + Pre-approved Exam Screen)
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const recordingSessionId = `proc_${assignment.id}_${learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
   const { stopRecording } = useSessionRecording({
     sessionId: recordingSessionId,
     learnerId,
     webcamStream: stream,
+    screenStream,
     enabled: isPreCheckDone && Boolean(proctoringConfig?.enableCamera || proctoringConfig?.enableKiosk),
-    onPickingScreenChange: (picking) => {
-      isPickingScreenRef.current = picking;
-      setIsPickingScreen(picking);
+    onScreenShareStopped: () => {
+      if (isPreCheckDone && !submissionFeedback) {
+        handleViolation('TAB_SWITCH', 'CRITICAL', 'Screen sharing was stopped during the exam.');
+      }
     },
   });
 
@@ -645,9 +646,6 @@ SELECT * FROM table_name;
   // Handle recorded violations from Kiosk or camera events
   const handleViolation = useCallback(
     async (eventType: ProctoringEventType, severity: 'WARNING' | 'CRITICAL', message: string) => {
-      // Ignore browser focus/fullscreen events caused by the native Screen Share picker popup
-      if (isPickingScreenRef.current) return;
-
       // Pop open the warning modal for learner attention
       setLastViolationReason(message);
       setIsViolationModalOpen(true);
@@ -783,7 +781,7 @@ SELECT * FROM table_name;
 
   const { violationCount, enterFullscreen } = useKioskMode({
     enabled: proctoringConfig?.enableKiosk || false,
-    isActive: isPreCheckDone && !submissionFeedback && !isPickingScreen,
+    isActive: isPreCheckDone && !submissionFeedback,
     violationLimit: proctoringConfig?.violationLimit || 3,
     onViolation: handleViolation,
     onLimitExceeded: handleLimitExceeded
@@ -1538,8 +1536,16 @@ SELECT * FROM table_name;
           isStreaming={isStreaming}
           cameraError={cameraError}
           onStartCamera={startCamera}
+          screenStream={screenStream}
+          onScreenStreamGranted={setScreenStream}
           onConsentAndStart={handleConsentAndStart}
-          onCancel={onBack}
+          onCancel={() => {
+            if (screenStream) {
+              screenStream.getTracks().forEach((t) => t.stop());
+              setScreenStream(null);
+            }
+            onBack();
+          }}
           durationMinutes={assignment.durationMinutes}
         />
       )}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { syncBrightspaceCourseClasslist } from '@/lib/brightspaceContent';
+import { signLtiSessionToken, LTI_TOKEN_COOKIE } from '@/lib/proctor-auth';
 
 /**
  * LTI 1.3 / LTI Launch Handler
@@ -299,9 +300,12 @@ export async function POST(request: NextRequest) {
       proto = 'https';
     }
     
+    const signedLtiToken = signLtiSessionToken(userId, isInstructor ? 'FACULTY' : 'LEARNER');
+
     const redirectUrl = new URL(`${proto}://${host}/compiler`);
     redirectUrl.searchParams.set('user_id', userId);
     redirectUrl.searchParams.set('role', userRole);
+    redirectUrl.searchParams.set('lti_token', signedLtiToken);
     redirectUrl.searchParams.set('raw_roles', encodeURIComponent(JSON.stringify(rawRoles)));
     redirectUrl.searchParams.set('course_id', course.id);
     redirectUrl.searchParams.set('course_title', courseTitle);
@@ -327,6 +331,10 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set('user_id', userId, cookieOptions);
     response.cookies.set('user_role', userRole, cookieOptions);
+    response.cookies.set(LTI_TOKEN_COOKIE, signedLtiToken, {
+      ...cookieOptions,
+      httpOnly: true,
+    });
     response.cookies.set('course_id', course.id, cookieOptions);
     response.cookies.set('course_title', courseTitle, cookieOptions);
     response.cookies.set('lti_session', 'active', cookieOptions);
