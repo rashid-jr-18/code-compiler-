@@ -11,7 +11,9 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { EXECUTION_LANGUAGES, getExecutionConfig } from '@/lib/execution-languages';
 import { executeCode } from '@/lib/execution/piston-adapter';
-import { normalizeOutput } from '@/lib/utils';
+import { normalizeOutput, isDataScienceQuestion } from '@/lib/utils';
+
+const PYTHON_DS_URL = process.env.PYTHON_DS_API_URL || 'http://localhost:5000/execute';
 
 export interface GradingResult {
   submissionId: string;
@@ -77,11 +79,59 @@ export async function gradeSubmission(
   let hasRuntimeError = false;
   let hasTimeLimit = false;
 
+  const isDs = isDataScienceQuestion(question);
+
   for (let i = 0; i < question.testCases.length; i++) {
     const tc = question.testCases[i];
     const caseMaxPoints = rawSumPoints > 0
       ? Math.round(((Number(tc.points) || 0) / rawSumPoints) * questionMaxPoints)
       : Math.round(defaultPerCasePoints);
+
+    if (isDs) {
+      let stdout = '';
+      let stderr = '';
+      let images: string[] = [];
+      try {
+        const dsRes = await fetch(PYTHON_DS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: sourceCode }),
+          cache: 'no-store',
+        });
+        const dsData = await dsRes.json();
+        stdout = dsData.stdout || '';
+        stderr = dsData.stderr || '';
+        images = Array.isArray(dsData.images) ? dsData.images : [];
+      } catch (err) {
+        stderr = err instanceof Error ? err.message : 'Python Data Science runner unavailable';
+      }
+
+      const expected = (tc.expectedOutput || '').trim();
+      const passed =
+        !stderr &&
+        (expected
+          ? stdout.toLowerCase().includes(expected.toLowerCase())
+          : images.length > 0 || stdout.trim().length > 0);
+
+      if (passed) {
+        totalScore += caseMaxPoints;
+        passedCount++;
+      } else {
+        hasRuntimeError = Boolean(stderr);
+      }
+
+      testResults.push({
+        testCaseId: tc.id,
+        passed,
+        actualOutput: stdout.trim() || (images.length > 0 ? `[Generated ${images.length} chart(s)]` : ''),
+        expectedOutput: expected || 'Chart / Output generated',
+        executionTime: 0,
+        points: passed ? caseMaxPoints : 0,
+        maxPoints: caseMaxPoints,
+        error: stderr || undefined,
+      });
+      continue;
+    }
 
     const execRes = await executeCode(sourceCode, languageId, tc.input);
 

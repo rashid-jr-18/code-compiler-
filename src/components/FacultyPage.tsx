@@ -192,7 +192,7 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
   };
 
   const handleAddTestCase = () => {
-    if (!newTestCase.input.trim() || !newTestCase.expectedOutput.trim()) {
+    if (problemTrack !== 'data-science' && (!newTestCase.input.trim() || !newTestCase.expectedOutput.trim())) {
       toast.error('Please fill in both input and expected output');
       return;
     }
@@ -202,7 +202,9 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
       input: newTestCase.input.trim(),
       expectedOutput: newTestCase.expectedOutput.trim(),
       points: newTestCase.points,
-      description: newTestCase.description.trim() || undefined,
+      description:
+        newTestCase.description.trim() ||
+        (problemTrack === 'data-science' ? 'Chart / Data Science Notebook Evaluation' : undefined),
       isHidden: newTestCase.isHidden
     };
     
@@ -210,11 +212,24 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
     setNewTestCase({
       input: '',
       expectedOutput: '',
-      points: 20,
+      points: problemTrack === 'data-science' ? 100 : 20,
       description: '',
       isHidden: false
     });
     toast.success('Test case added!');
+  };
+
+  const handleAddChartEvaluation = () => {
+    const chartCase: TestCase = {
+      id: `tc_ds_${Date.now()}`,
+      input: '',
+      expectedOutput: '',
+      points: 100,
+      description: 'Chart & Output Evaluation (plt.show() / Notebook run)',
+      isHidden: false,
+    };
+    setTestCases([chartCase]);
+    toast.success('100-pt Chart Evaluation added!');
   };
 
   const handleUpdateTestCase = (id: string, updates: Partial<TestCase>) => {
@@ -823,9 +838,19 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-2 border-b border-slate-300 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                       <TestTube className="text-blue-600 dark:text-blue-400" size={20} />
-                      <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Test Cases & Points</h2>
+                      <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+                        {problemTrack === 'data-science' ? 'Chart & Output Evaluation' : 'Test Cases & Points'}
+                      </h2>
                     </div>
-                    {testCases.length > 0 && (
+                    {problemTrack === 'data-science' ? (
+                      <button
+                        type="button"
+                        onClick={handleAddChartEvaluation}
+                        className="text-xs px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-all font-medium self-start sm:self-auto cursor-pointer"
+                      >
+                        + Quick 100-pt Chart Evaluation
+                      </button>
+                    ) : testCases.length > 0 && (
                       <button
                         type="button"
                         onClick={apply100PointStandard}
@@ -959,18 +984,18 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                     </div>
                     
                     <TextArea
-                      label="Input"
+                      label={problemTrack === 'data-science' ? 'Input (Optional — leave empty for chart problems)' : 'Input'}
                       value={newTestCase.input}
                       onChange={e => setNewTestCase(prev => ({ ...prev, input: e.target.value }))}
-                      placeholder="e.g. [2,3,6,7]\n7"
+                      placeholder={problemTrack === 'data-science' ? 'Optional (leave empty if dataset is loaded in code)' : 'e.g. [2,3,6,7]\\n7'}
                       className="min-h-[50px] font-mono text-xs"
                     />
                     
                     <TextArea
-                      label="Expected Output"
+                      label={problemTrack === 'data-science' ? 'Expected Printed Keyword (Optional — leave blank to grade by chart)' : 'Expected Output'}
                       value={newTestCase.expectedOutput}
                       onChange={e => setNewTestCase(prev => ({ ...prev, expectedOutput: e.target.value }))}
-                      placeholder="e.g. [[2,2,3],[7]]"
+                      placeholder={problemTrack === 'data-science' ? 'Optional (e.g. R2 Score: or leave blank for chart-only problems)' : 'e.g. [[2,2,3],[7]]'}
                       className="min-h-[50px] font-mono text-xs"
                     />
                     
