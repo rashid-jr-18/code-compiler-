@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
+import { PROCTORING_NON_VIOLATION_EVENTS } from '@/types';
 import fs from 'fs';
 import path from 'path';
 
@@ -76,14 +77,7 @@ export async function POST(req: NextRequest) {
     let limitReached = false;
     let actionRequired: string | null = null;
 
-    const softOnlyEvents = new Set([
-      'PERIODIC_SNAPSHOT',
-      'LOOKING_AWAY',
-      'NO_FACE_DETECTED',
-      'MULTIPLE_FACES',
-      'AUTO_SUBMIT_CAPTURED'
-    ]);
-    if (proctoringConfig && !softOnlyEvents.has(eventType)) {
+    if (proctoringConfig && !PROCTORING_NON_VIOLATION_EVENTS.has(eventType)) {
       const limit = proctoringConfig.violationLimit || 3;
       if (session.totalViolations >= limit) {
         limitReached = true;

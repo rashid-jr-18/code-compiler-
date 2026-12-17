@@ -273,6 +273,9 @@ export interface ProctoringConfig {
 }
 
 export type ProctoringEventType =
+  | 'SESSION_START'
+  | 'SUBMISSION_COMPLETE'
+  | 'AUTO_SUBMIT_CAPTURED'
   | 'TAB_SWITCH'
   | 'FULLSCREEN_EXIT'
   | 'COPY_PASTE_ATTEMPT'
@@ -282,6 +285,24 @@ export type ProctoringEventType =
   | 'MULTIPLE_FACES'
   | 'NO_FACE_DETECTED'
   | 'LOOKING_AWAY';
+
+export const PROCTORING_LIFECYCLE_EVENTS = new Set<string>([
+  'SESSION_START',
+  'SUBMISSION_COMPLETE',
+  'PERIODIC_SNAPSHOT',
+  'AUTO_SUBMIT_CAPTURED',
+]);
+
+export const PROCTORING_SOFT_ATTENTION_EVENTS = new Set<string>([
+  'LOOKING_AWAY',
+  'NO_FACE_DETECTED',
+  'MULTIPLE_FACES',
+]);
+
+export const PROCTORING_NON_VIOLATION_EVENTS = new Set<string>([
+  ...PROCTORING_LIFECYCLE_EVENTS,
+  ...PROCTORING_SOFT_ATTENTION_EVENTS,
+]);
 
 export interface ProctoringEvent {
   id: string;

@@ -4,6 +4,7 @@ import path from 'path';
 import { requireAuth, getAuthenticatedUser } from '@/lib/auth';
 import { verifyProctorToken } from '@/lib/proctor-auth';
 import { db } from '@/lib/db';
+import { PROCTORING_LIFECYCLE_EVENTS, PROCTORING_SOFT_ATTENTION_EVENTS } from '@/types';
 
 const RECORDINGS_DIR = path.resolve(process.cwd(), 'data', 'proctoring', 'recordings');
 
@@ -25,6 +26,7 @@ interface RecordingEntry {
   score?: number;
   submittedCode?: string;
   violations: Array<{ type: string; timestamp: string; details?: string }>;
+  attentionFlags: Array<{ type: string; timestamp: string; details?: string }>;
 }
 
 export async function POST(req: NextRequest) {
@@ -107,13 +109,24 @@ export async function GET(req: NextRequest) {
         : Array.isArray(session?.violations)
         ? session.violations
         : [];
-      const events = rawEvents
-        .filter((ev: any) => ev.eventType !== 'PERIODIC_SNAPSHOT' && ev.type !== 'PERIODIC_SNAPSHOT')
+
+      const filteredEvents = rawEvents
+        .filter((ev: any) => {
+          const evType = ev.eventType || ev.type || '';
+          return evType && !PROCTORING_LIFECYCLE_EVENTS.has(evType);
+        })
         .map((ev: any) => ({
           type: ev.eventType || ev.type || 'VIOLATION',
           timestamp: ev.timestamp || ev.createdAt || fallbackTime,
           details: ev.notes || ev.details || ev.severity,
         }));
+
+      const violations = filteredEvents.filter(
+        (ev: any) => !PROCTORING_SOFT_ATTENTION_EVENTS.has(ev.type)
+      );
+      const attentionFlags = filteredEvents.filter(
+        (ev: any) => PROCTORING_SOFT_ATTENTION_EVENTS.has(ev.type)
+      );
 
       return {
         sessionId,
@@ -130,7 +143,8 @@ export async function GET(req: NextRequest) {
         submissionStatus: learnerRecord?.status || session?.status,
         score: learnerRecord?.score,
         submittedCode: latestSub?.code,
-        violations: events,
+        violations,
+        attentionFlags,
       };
     };
 

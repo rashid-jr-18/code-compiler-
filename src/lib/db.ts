@@ -21,7 +21,8 @@ import {
   CommunityReply,
   UserCodingStats,
   ProctoringSession,
-  ProctoringEvent
+  ProctoringEvent,
+  PROCTORING_NON_VIOLATION_EVENTS
 } from '@/types';
 import { sampleQuestions } from '@/store/questionStore';
 
@@ -1501,14 +1502,7 @@ class PersistentDatabase {
       reviewStatus: 'PENDING'
     };
 
-    const softOnlyEvents = new Set([
-      'PERIODIC_SNAPSHOT',
-      'LOOKING_AWAY',
-      'NO_FACE_DETECTED',
-      'MULTIPLE_FACES',
-      'AUTO_SUBMIT_CAPTURED'
-    ]);
-    if (!softOnlyEvents.has(eventData.eventType)) {
+    if (!PROCTORING_NON_VIOLATION_EVENTS.has(eventData.eventType)) {
       session.totalViolations += 1;
     }
 

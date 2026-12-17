@@ -41,6 +41,7 @@ interface RecordingSession {
   score?: number;
   submittedCode?: string;
   violations: RecordingViolation[];
+  attentionFlags?: RecordingViolation[];
 }
 
 function formatBytes(bytes: number) {
@@ -489,6 +490,49 @@ export default function ProctoringRecordingsPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Soft AI Attention & Distraction Flags */}
+                {selected.attentionFlags && selected.attentionFlags.length > 0 && (
+                  <div className="bg-slate-900 border border-amber-900/40 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+                      <AlertTriangle size={14} className="text-amber-400" />
+                      AI Attention &amp; Gaze Flags ({selected.attentionFlags.length})
+                      <span className="text-[10px] font-normal normal-case text-slate-400">
+                        (Soft review notes — not counted as exam violations)
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {selected.attentionFlags.map((flag, i) => {
+                        const offsetSec = formatOffsetSeconds(selected.startTime, flag.timestamp);
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => jumpToSeconds(offsetSec)}
+                            className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-left transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-xs font-semibold">
+                                <Play size={10} />
+                                {formatMMSS(offsetSec)}
+                              </span>
+                              <div>
+                                <div className="text-xs font-semibold text-amber-200">
+                                  {flag.type}
+                                </div>
+                                {flag.details && (
+                                  <div className="text-[11px] text-slate-400">{flag.details}</div>
+                                )}
+                              </div>
+                            </div>
+                            <span className="text-[10px] text-slate-500">Click to jump</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Submitted Code Snapshot */}
                 {selected.submittedCode && (
