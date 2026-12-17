@@ -119,7 +119,9 @@ export const useLTIContext = (): LTIContext => {
           rawRole.toLowerCase().includes('candidate') ||
           rawRole.toLowerCase().includes('member');
 
-        if (isBrightspaceInstructor) {
+        if (lowerUserId.includes('learner') || lowerUserId.includes('student')) {
+          userRole = 'learner';
+        } else if (isBrightspaceInstructor) {
           userRole = 'faculty';
         } else if (isBrightspaceAdmin) {
           userRole = 'admin';

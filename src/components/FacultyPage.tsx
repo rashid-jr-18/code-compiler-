@@ -941,11 +941,23 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                           <div className="grid grid-cols-2 gap-2 text-xs">
                             <div>
                               <span className="text-slate-500 dark:text-slate-400 font-medium text-[10px]">Input:</span>
-                              <pre className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 p-1.5 rounded mt-0.5 font-mono border border-slate-300 dark:border-slate-800 text-[11px] max-h-16 overflow-y-auto">{testCase.input}</pre>
+                              <textarea
+                                rows={2}
+                                value={testCase.input}
+                                onChange={e => handleUpdateTestCase(testCase.id, { input: e.target.value })}
+                                placeholder="(none)"
+                                className="w-full bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 p-1.5 rounded mt-0.5 font-mono border border-slate-300 dark:border-slate-800 text-[11px] focus:outline-none focus:ring-1 focus:ring-blue-500 resize-y"
+                              />
                             </div>
                             <div>
                               <span className="text-slate-500 dark:text-slate-400 font-medium text-[10px]">Expected Output:</span>
-                              <pre className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 p-1.5 rounded mt-0.5 font-mono border border-slate-300 dark:border-slate-800 text-[11px] max-h-16 overflow-y-auto">{testCase.expectedOutput}</pre>
+                              <textarea
+                                rows={2}
+                                value={testCase.expectedOutput}
+                                onChange={e => handleUpdateTestCase(testCase.id, { expectedOutput: e.target.value })}
+                                placeholder="(chart / clean run)"
+                                className="w-full bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 p-1.5 rounded mt-0.5 font-mono border border-slate-300 dark:border-slate-800 text-[11px] focus:outline-none focus:ring-1 focus:ring-blue-500 resize-y"
+                              />
                             </div>
                           </div>
                         </motion.div>

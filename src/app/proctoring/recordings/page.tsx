@@ -357,7 +357,18 @@ export default function ProctoringRecordingsPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        screenVideoRef.current?.play().catch(() => {});
+                        webcamVideoRef.current?.play().catch(() => {});
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer mr-2"
+                    >
+                      <Play size={12} />
+                      Play Both
+                    </button>
                     <span className="text-xs text-slate-400 mr-1">Speed:</span>
                     {[1, 1.5, 2, 4].map((spd) => (
                       <button
@@ -390,8 +401,11 @@ export default function ProctoringRecordingsPage() {
                     </div>
                     {selected.screenFile ? (
                       <video
+                        key={selected.screenFile}
                         ref={screenVideoRef}
                         controls
+                        preload="auto"
+                        playsInline
                         className="w-full rounded-lg bg-black aspect-video"
                         src={`/compiler/api/proctoring/recording/${selected.screenFile}`}
                       />
@@ -414,8 +428,11 @@ export default function ProctoringRecordingsPage() {
                     </div>
                     {selected.webcamFile ? (
                       <video
+                        key={selected.webcamFile}
                         ref={webcamVideoRef}
                         controls
+                        preload="auto"
+                        playsInline
                         className="w-full rounded-lg bg-black aspect-video"
                         src={`/compiler/api/proctoring/recording/${selected.webcamFile}`}
                       />

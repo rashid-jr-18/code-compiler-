@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { requireRole } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
+  const auth = requireRole(request, ['FACULTY', 'ADMIN']);
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const users = db.getAllUsers();
     

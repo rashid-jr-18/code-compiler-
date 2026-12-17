@@ -66,8 +66,18 @@ export default function ProctoringPreCheckModal({
     setIsRequestingScreen(true);
     setScreenError(null);
     try {
-      const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const display = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          frameRate: { ideal: 6, max: 10 },
+          width: { ideal: 1280, max: 1280 },
+          height: { ideal: 720, max: 720 },
+        },
+        audio: false,
+      });
       const track = display.getVideoTracks()[0];
+      if (track?.applyConstraints) {
+        await track.applyConstraints({ frameRate: { max: 10 }, width: { max: 1280 }, height: { max: 720 } }).catch(() => {});
+      }
       const surface = track?.getSettings?.()?.displaySurface;
       if (surface && surface !== 'monitor') {
         display.getTracks().forEach((t) => t.stop());

@@ -24,14 +24,17 @@ export function useSessionRecording({
 
   const webcamRecorderRef = useRef<MediaRecorder | null>(null);
   const screenRecorderRef = useRef<MediaRecorder | null>(null);
+  const webcamChunkCountRef = useRef(0);
+  const screenChunkCountRef = useRef(0);
 
   const uploadChunk = useCallback(
-    async (kind: 'webcam' | 'screen', blob: Blob) => {
+    async (kind: 'webcam' | 'screen', blob: Blob, isFirstChunk: boolean) => {
       if (!blob || blob.size === 0) return;
       try {
         const fd = new FormData();
         fd.append('sessionId', sessionId);
         fd.append('kind', kind);
+        fd.append('isFirstChunk', String(isFirstChunk));
         fd.append('chunk', blob, `${sessionId}_${kind}.webm`);
 
         await fetch('/compiler/api/proctoring/recording', {
@@ -75,13 +78,16 @@ export function useSessionRecording({
       : 'video/webm';
 
     try {
+      webcamChunkCountRef.current = 0;
       const recorder = new MediaRecorder(webcamStream, {
         mimeType,
-        videoBitsPerSecond: 250_000,
+        videoBitsPerSecond: 180_000,
       });
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) {
-          uploadChunk('webcam', e.data);
+          const isFirst = webcamChunkCountRef.current === 0;
+          webcamChunkCountRef.current += 1;
+          uploadChunk('webcam', e.data, isFirst);
         }
       };
       recorder.start(5_000);
@@ -116,13 +122,16 @@ export function useSessionRecording({
     videoTrack?.addEventListener('ended', handleEnded);
 
     try {
+      screenChunkCountRef.current = 0;
       const recorder = new MediaRecorder(screenStream, {
         mimeType,
-        videoBitsPerSecond: 350_000,
+        videoBitsPerSecond: 200_000,
       });
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) {
-          uploadChunk('screen', e.data);
+          const isFirst = screenChunkCountRef.current === 0;
+          screenChunkCountRef.current += 1;
+          uploadChunk('screen', e.data, isFirst);
         }
       };
       recorder.start(5_000);

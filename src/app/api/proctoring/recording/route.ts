@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const sessionIdRaw = String(formData.get('sessionId') || '');
     const kindRaw = String(formData.get('kind') || '');
+    const isFirstChunk = String(formData.get('isFirstChunk') || '') === 'true';
     const chunk = formData.get('chunk');
 
     const sessionId = sessionIdRaw.replace(/[^a-zA-Z0-9_-]/g, '');
@@ -54,7 +55,11 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await chunk.arrayBuffer());
-    fs.appendFileSync(filePath, buffer);
+    if (isFirstChunk) {
+      fs.writeFileSync(filePath, buffer);
+    } else {
+      fs.appendFileSync(filePath, buffer);
+    }
 
     return NextResponse.json({ ok: true, size: buffer.length });
   } catch (err) {
@@ -102,11 +107,13 @@ export async function GET(req: NextRequest) {
         : Array.isArray(session?.violations)
         ? session.violations
         : [];
-      const events = rawEvents.map((ev: any) => ({
-        type: ev.eventType || ev.type || 'VIOLATION',
-        timestamp: ev.timestamp || ev.createdAt || fallbackTime,
-        details: ev.notes || ev.details || ev.severity,
-      }));
+      const events = rawEvents
+        .filter((ev: any) => ev.eventType !== 'PERIODIC_SNAPSHOT' && ev.type !== 'PERIODIC_SNAPSHOT')
+        .map((ev: any) => ({
+          type: ev.eventType || ev.type || 'VIOLATION',
+          timestamp: ev.timestamp || ev.createdAt || fallbackTime,
+          details: ev.notes || ev.details || ev.severity,
+        }));
 
       return {
         sessionId,
@@ -134,8 +141,19 @@ export async function GET(req: NextRequest) {
       const fullPath = path.join(RECORDINGS_DIR, file);
       const stat = fs.statSync(fullPath);
 
-      const session = db.proctoringSessions.get(sessionId) as Record<string, any> | undefined;
-      const existing = sessionMap.get(sessionId) || enrichSession(sessionId, stat.mtime.toISOString(), session);
+      const fallbackParts = sessionId.match(/^proc_(asg_[^_]+_[^_]+)_(.+)$/);
+      const matchedSession =
+        (db.proctoringSessions.get(sessionId) as Record<string, any> | undefined) ||
+        (fallbackParts
+          ? (db.getProctoringSession(fallbackParts[1], fallbackParts[2]) as Record<string, any> | undefined)
+          : undefined) ||
+        (Array.from(db.proctoringSessions.values()).find(
+          (s) =>
+            `proc_${s.assignmentId}_${s.learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_') === sessionId
+        ) as Record<string, any> | undefined);
+      const existing =
+        sessionMap.get(sessionId) ||
+        enrichSession(sessionId, stat.mtime.toISOString(), matchedSession);
 
       if (kind === 'webcam') {
         existing.webcamFile = file;

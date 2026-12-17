@@ -97,39 +97,64 @@ export async function POST(request: NextRequest) {
 
     console.log('[LTI Launch] Raw roles detected:', rawRoles);
 
-    const isInstructor = rawRoles.some((r: string) => {
-      const lower = String(r).toLowerCase();
-      return lower.includes('instructor') ||
+    // Check course-level LTI membership roles first (prevents institution#Staff from overriding membership#Learner)
+    const membershipRoles = rawRoles.filter((r) => r.toLowerCase().includes('membership#'));
+    const hasMembershipInstructor = membershipRoles.some((r) => {
+      const lower = r.toLowerCase();
+      return (
+        lower.includes('instructor') ||
         lower.includes('faculty') ||
         lower.includes('administrator') ||
-        lower.includes('admin') ||
-        lower.includes('staff') ||
-        lower.includes('teacher') ||
-        lower.includes('professor') ||
-        lower.includes('trainer') ||
-        lower.includes('mentor') ||
-        lower.includes('facilitator') ||
-        lower.includes('lecturer') ||
-        lower.includes('tutor') ||
-        lower.includes('evaluator') ||
-        lower.includes('grader') ||
-        lower.includes('teachingassistant') ||
-        lower.includes('courseleader') ||
-        lower.includes('course_admin');
+        lower.includes('contentdeveloper') ||
+        lower.includes('teachingassistant')
+      );
+    });
+    const hasMembershipLearner = membershipRoles.some((r) => {
+      const lower = r.toLowerCase();
+      return lower.includes('learner') || lower.includes('student') || lower.includes('member');
     });
 
-    const isExplicitLearner = rawRoles.some((r: string) => {
-      const lower = String(r).toLowerCase();
-      return lower.includes('learner') || 
-        lower.includes('student') || 
-        lower.includes('trainee') ||
-        lower.includes('scholar') ||
-        lower.includes('participant') ||
-        lower.includes('cadet') ||
-        lower.includes('apprentice') ||
-        lower.includes('candidate') ||
-        lower.includes('member');
-    });
+    const isInstructor =
+      hasMembershipInstructor ||
+      (!hasMembershipLearner &&
+        rawRoles.some((r: string) => {
+          const lower = String(r).toLowerCase();
+          return (
+            lower.includes('instructor') ||
+            lower.includes('faculty') ||
+            lower.includes('administrator') ||
+            lower.includes('admin') ||
+            lower.includes('teacher') ||
+            lower.includes('professor') ||
+            lower.includes('trainer') ||
+            lower.includes('mentor') ||
+            lower.includes('facilitator') ||
+            lower.includes('lecturer') ||
+            lower.includes('tutor') ||
+            lower.includes('evaluator') ||
+            lower.includes('grader') ||
+            lower.includes('teachingassistant') ||
+            lower.includes('courseleader') ||
+            lower.includes('course_admin')
+          );
+        }));
+
+    const isExplicitLearner =
+      hasMembershipLearner ||
+      rawRoles.some((r: string) => {
+        const lower = String(r).toLowerCase();
+        return (
+          lower.includes('learner') ||
+          lower.includes('student') ||
+          lower.includes('trainee') ||
+          lower.includes('scholar') ||
+          lower.includes('participant') ||
+          lower.includes('cadet') ||
+          lower.includes('apprentice') ||
+          lower.includes('candidate') ||
+          lower.includes('member')
+        );
+      });
 
     const userId = payload.sub || 
       lis.person_sourcedid || 
@@ -166,20 +191,27 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Determine final authoritative role
+    // Determine final authoritative role (also check userName/userEmail/userId tokens like rashilearner009)
+    const combinedIdentity = `${userName} ${userEmail} ${userId}`.toLowerCase();
+    const tokens = combinedIdentity.split(/[^a-z]+/).filter(Boolean);
+    const nameHasLearner = combinedIdentity.includes('learner') || combinedIdentity.includes('student') || tokens.includes('learner');
+    const nameHasInstructor = combinedIdentity.includes('instructor') || combinedIdentity.includes('faculty') || combinedIdentity.includes('teacher');
+
     let userRole = 'learner';
-    if (isInstructor) {
+    if (hasMembershipInstructor) {
+      userRole = 'faculty';
+    } else if (hasMembershipLearner) {
+      userRole = 'learner';
+    } else if (nameHasLearner && !nameHasInstructor) {
+      userRole = 'learner';
+    } else if (isInstructor) {
       userRole = 'faculty';
     } else if (isExplicitLearner) {
       userRole = 'learner';
+    } else if (nameHasInstructor) {
+      userRole = 'faculty';
     } else {
-      // Fallback: check username/email only if no role claim was present
-      const combined = `${userName} ${userEmail} ${userId}`.toLowerCase();
-      if (combined.includes('instructor') || combined.includes('faculty') || combined.includes('teacher') || combined.includes('admin')) {
-        userRole = 'faculty';
-      } else {
-        userRole = 'learner';
-      }
+      userRole = 'learner';
     }
     
     // Resolve course context (e.g. "Advanced C++")
@@ -227,12 +259,14 @@ export async function POST(request: NextRequest) {
     console.log('👉 Targeted Assignment ID:', assignmentId || 'None (General Launcher)');
     console.log('========================================================');
 
+    const finalDbRole = userRole === 'faculty' ? 'FACULTY' : 'LEARNER';
+
     // 2. Auto-provision user & course dynamically in persistent database
     db.upsertUser({
       id: userId,
       name: userName,
       email: userEmail,
-      role: isInstructor ? 'FACULTY' : 'LEARNER',
+      role: finalDbRole,
       ltiSubject: payload.sub || rawForm['user_id']
     });
 
@@ -240,7 +274,7 @@ export async function POST(request: NextRequest) {
     if (!course) {
       course = db.createCourse(courseTitle, rawContextId);
     }
-    db.addCourseMember(course.id, userId, isInstructor ? 'FACULTY' : 'LEARNER');
+    db.addCourseMember(course.id, userId, finalDbRole);
 
     // 2.0 If Instructor launched, automatically trigger background roster sync from Brightspace
     const nrpsClaim = payload['https://purl.imsglobal.org/spec/lti-nrps/claim/namesroleservice'] || {};
@@ -250,7 +284,7 @@ export async function POST(request: NextRequest) {
       db.updateCourse(course.id, { nrpsUrl });
     }
 
-    if (isInstructor) {
+    if (finalDbRole === 'FACULTY') {
       syncBrightspaceCourseClasslist(course.id, nrpsUrl).catch(e => {
         console.warn('[LTI Launch] Background classlist sync note:', e);
       });
@@ -269,7 +303,7 @@ export async function POST(request: NextRequest) {
         }
 
         // If a real Brightspace student is launching this assignment, ensure they are enrolled in the assignment record
-        if (!isInstructor) {
+        if (finalDbRole === 'LEARNER') {
           const existingLearnerRecord = Array.from(db.assignmentLearners.values()).find(
             al => al.assignmentId === assignmentId && al.learnerId === userId
           );
@@ -300,7 +334,7 @@ export async function POST(request: NextRequest) {
       proto = 'https';
     }
     
-    const signedLtiToken = signLtiSessionToken(userId, isInstructor ? 'FACULTY' : 'LEARNER');
+    const signedLtiToken = signLtiSessionToken(userId, finalDbRole);
 
     const redirectUrl = new URL(`${proto}://${host}/compiler`);
     redirectUrl.searchParams.set('user_id', userId);

@@ -6,6 +6,22 @@ import { verifyProctorToken } from '@/lib/proctor-auth';
 
 const RECORDINGS_DIR = path.resolve(process.cwd(), 'data', 'proctoring', 'recordings');
 
+function streamFileRange(filePath: string, start: number, end: number): ReadableStream<Uint8Array> {
+  const nodeStream = fs.createReadStream(filePath, { start, end });
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      nodeStream.on('data', (chunk) => {
+        controller.enqueue(typeof chunk === 'string' ? Buffer.from(chunk) : new Uint8Array(chunk));
+      });
+      nodeStream.on('end', () => controller.close());
+      nodeStream.on('error', (err) => controller.error(err));
+    },
+    cancel() {
+      nodeStream.destroy();
+    },
+  });
+}
+
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ filename: string }> }
@@ -34,36 +50,38 @@ export async function GET(
 
     const stat = fs.statSync(filePath);
     const fileSize = stat.size;
-    const range = req.headers.get('range');
+    if (fileSize === 0) {
+      return new NextResponse(null, { status: 204 });
+    }
 
+    const range = req.headers.get('range');
     if (range) {
       const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
-      const chunkSize = end - start + 1;
-      const fileBuffer = Buffer.alloc(chunkSize);
-      const fd = fs.openSync(filePath, 'r');
-      fs.readSync(fd, fileBuffer, 0, chunkSize, start);
-      fs.closeSync(fd);
+      const start = Math.max(0, parseInt(parts[0], 10) || 0);
+      const MAX_CHUNK = 1024 * 1024; // 1MB per 206 stream chunk
+      const requestedEnd = parts[1] ? parseInt(parts[1], 10) : start + MAX_CHUNK - 1;
+      const end = Math.min(requestedEnd, start + MAX_CHUNK - 1, fileSize - 1);
+      const chunkSize = Math.max(0, end - start + 1);
 
-      return new NextResponse(fileBuffer, {
+      return new NextResponse(streamFileRange(filePath, start, end), {
         status: 206,
         headers: {
           'Content-Range': `bytes ${start}-${end}/${fileSize}`,
           'Accept-Ranges': 'bytes',
           'Content-Length': String(chunkSize),
           'Content-Type': 'video/webm',
+          'Cache-Control': 'no-store',
         },
       });
     }
 
-    const fullBuffer = fs.readFileSync(filePath);
-    return new NextResponse(fullBuffer, {
+    return new NextResponse(streamFileRange(filePath, 0, fileSize - 1), {
       status: 200,
       headers: {
         'Content-Length': String(fileSize),
         'Accept-Ranges': 'bytes',
         'Content-Type': 'video/webm',
+        'Cache-Control': 'no-store',
       },
     });
   } catch (err) {
