@@ -312,7 +312,7 @@ export default function ContainerManager({
             disabled={isSyncingRoster}
             variant="outline"
             size="sm"
-            className="h-8.5 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium px-3 gap-1.5 rounded-lg"
+            className="h-9 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium px-3 gap-1.5 rounded-lg"
             title="Fetch and sync enrolled students from Brightspace"
           >
             <Users size={14} className={isSyncingRoster ? 'animate-spin' : ''} />
@@ -329,7 +329,7 @@ export default function ContainerManager({
               }
             }}
             size="sm"
-            className="h-8.5 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm px-3 gap-1.5 shadow-sm rounded-lg"
+            className="h-9 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm px-3 gap-1.5 shadow-sm rounded-lg"
           >
             <PlusCircle size={15} />
             <span>Set Assignment</span>
@@ -339,7 +339,7 @@ export default function ContainerManager({
             onClick={fetchChildAssessments}
             variant="outline"
             size="sm"
-            className="h-8.5 w-8.5 p-0 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="h-9 w-9 p-0 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
             title="Refresh Assessments"
           >
             <RotateCw size={14} className={isLoading ? 'animate-spin' : ''} />

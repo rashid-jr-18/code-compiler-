@@ -38,6 +38,7 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
   const { addQuestion } = useQuestionStore();
   
   // Form state
+  const [problemTrack, setProblemTrack] = useState<'programming' | 'data-science'>('programming');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
@@ -574,9 +575,43 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
             animate={{ opacity: 1, x: 0 }}
             className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 p-6 rounded-xl space-y-6 shadow-xs"
           >
-            <div className="flex items-center gap-2 mb-4">
-              <Settings className="text-blue-600 dark:text-blue-400" size={20} />
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Question Details</h2>
+            <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+              <div className="flex items-center gap-2">
+                <Settings className="text-blue-600 dark:text-blue-400" size={20} />
+                <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Question Details</h2>
+              </div>
+
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProblemTrack('programming');
+                    if (category === 'Data Science' || category === 'Machine Learning') setCategory('');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    problemTrack === 'programming'
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Programming (Code Compiler)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProblemTrack('data-science');
+                    setCategory('Data Science');
+                    setSupportedLanguages([71]);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    problemTrack === 'data-science'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Data Science / ML (Notebook)
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

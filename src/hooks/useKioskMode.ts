@@ -35,7 +35,16 @@ export function useKioskMode({
   const onLimitExceededRef = useRef(onLimitExceeded);
   onLimitExceededRef.current = onLimitExceeded;
 
+  // Cooldown guard prevents Esc / Alt+Tab from firing 3 simultaneous violations and hanging Chrome
+  const lastViolationAtRef = useRef<number>(0);
+
   const triggerViolation = useCallback((eventType: ProctoringEventType, severity: 'WARNING' | 'CRITICAL', message: string) => {
+    const now = Date.now();
+    if (now - lastViolationAtRef.current < 2500) {
+      return;
+    }
+    lastViolationAtRef.current = now;
+
     const nextCount = violationCountRef.current + 1;
     setViolationCount(nextCount);
     toast.error(`⚠️ Security Warning (${nextCount}/${violationLimit}): ${message}`, {
@@ -115,17 +124,17 @@ export function useKioskMode({
     };
 
     const handleWindowBlur = () => {
-      // Debounce window blur to prevent false alarms from internal iframe clicks
+      // Debounce window blur and skip if tab is already hidden or fullscreen already exited
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        if (!document.hasFocus()) {
+        if (!document.hasFocus() && !document.hidden) {
           triggerViolation(
             'WINDOW_BLUR',
             'WARNING',
             'Focus lost from assessment window. Please keep the exam active.'
           );
         }
-      }, 500);
+      }, 600);
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);

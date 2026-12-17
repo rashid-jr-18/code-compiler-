@@ -29,3 +29,20 @@ export function normalizeOutput(out: string): string {
 }
 
 
+export function isDataScienceQuestion(
+  q?: { category?: string; tags?: string[] } | null
+): boolean {
+  if (!q) return false;
+  const hay = `${q.category || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
+  return (
+    hay.includes('data science') ||
+    hay.includes('machine learning') ||
+    /\bml\b/.test(hay) ||
+    hay.includes('deep learning') ||
+    hay.includes('pandas') ||
+    hay.includes('numpy') ||
+    hay.includes('matplotlib') ||
+    hay.includes('scikit') ||
+    hay.includes('analytics')
+  );
+}

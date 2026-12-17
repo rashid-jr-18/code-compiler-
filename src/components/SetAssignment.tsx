@@ -9,6 +9,7 @@ import { PlusCircle, Calendar, Clock, CheckSquare, Square, Users, BookOpen, Save
 import toast from 'react-hot-toast';
 import { useQuestionStore } from '@/store/questionStore';
 import { useAdminStore } from '@/store/adminStore';
+import { isDataScienceQuestion } from '@/lib/utils';
 
 interface SetAssignmentProps {
   course: Course;
@@ -210,8 +211,7 @@ export default function SetAssignment({
   // Filter problem library based on search and selected filters
   const categories = Array.from(new Set(availableQuestions.map(q => q.category).filter(Boolean)));
 
-  const isDsQuestion = (q: Question) =>
-    q.category === 'Data Science' || q.category === 'Machine Learning';
+  const isDsQuestion = (q: Question) => isDataScienceQuestion(q);
 
   const filteredQuestions = availableQuestions.filter(q => {
     const qText = `${q.title} ${q.category} ${q.description || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
@@ -267,7 +267,7 @@ export default function SetAssignment({
                 variant="outline"
                 size="sm"
                 onClick={onCancel}
-                className="text-xs h-8.5 px-3 rounded-lg border-slate-300 dark:border-slate-700"
+                className="text-xs h-9 px-3 rounded-lg border-slate-300 dark:border-slate-700"
               >
                 Cancel
               </Button>
@@ -278,7 +278,7 @@ export default function SetAssignment({
               onClick={handleSubmit}
               disabled={isSubmitting || selectedQuestions.length === 0 || !title.trim()}
               size="sm"
-              className="h-8.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Save size={14} />
               <span>{isSubmitting ? 'Creating...' : 'Create & Publish'}</span>

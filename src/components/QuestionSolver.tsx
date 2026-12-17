@@ -12,7 +12,7 @@ import toast from 'react-hot-toast';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useTheme } from '@/components/ThemeProvider';
 import { getMonacoLanguage, getLanguageById, LANGUAGES } from '@/config/languages';
-import { normalizeOutput } from '@/lib/utils';
+import { normalizeOutput, isDataScienceQuestion as checkDataScienceQuestion } from '@/lib/utils';
 import { 
   ArrowLeft, 
   Play, 
@@ -63,8 +63,7 @@ export default function QuestionSolver({ question, onBack, onOpenCommunity }: Qu
   const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null);
   const [activeTab, setActiveTab] = useState('description');
 
-  const isDataScienceQuestion =
-    question.category === 'Machine Learning' || question.category === 'Data Science';
+  const isDataScienceQuestion = checkDataScienceQuestion(question);
 
   // Determine available languages (if empty array, allow all languages)
   const availableLanguages = (question.supportedLanguages && question.supportedLanguages.length > 0) 

@@ -158,6 +158,40 @@ async function run() {
     return data.stdout.trim();
   });
 
+  await test('Piston: Execute Go code', async () => {
+    const res = await fetch(`${BASE}/api/piston/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        language_id: 60,
+        source_code: 'package main\nimport "fmt"\nfunc main(){fmt.Print("GO_OK")}',
+        stdin: '',
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !(data.stdout || '').includes('GO_OK')) {
+      throw new Error(data.stderr || data.error || `HTTP ${res.status}`);
+    }
+    return data.stdout.trim();
+  });
+
+  await test('Piston: Execute Kotlin code', async () => {
+    const res = await fetch(`${BASE}/api/piston/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        language_id: 78,
+        source_code: 'fun main(){print("KOTLIN_OK")}',
+        stdin: '',
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !(data.stdout || '').includes('KOTLIN_OK')) {
+      throw new Error(data.stderr || data.error || `HTTP ${res.status}`);
+    }
+    return data.stdout.trim();
+  });
+
   // 5. Data Science & ML Runner
   await test('Data Science: Execute matplotlib chart via /api/notebook/execute', async () => {
     const code = [

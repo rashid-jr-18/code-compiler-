@@ -113,7 +113,7 @@ export function resolveLanguage(langInput: number | string): { language: string;
 
   const normalized = langInput.toLowerCase().trim();
   for (const [id, val] of Object.entries(LANGUAGE_ID_TO_PISTON)) {
-    if (val.language === normalized || val.extension === normalized || normalized.includes(val.language)) {
+    if (val.language === normalized || val.extension === normalized) {
       return { ...val, languageId: Number(id) };
     }
   }
@@ -171,7 +171,7 @@ export async function executeWithPiston(
       `${apiUrl.replace(/\/$/, '')}/execute`,
       pistonPayload,
       {
-        timeout: 25000,
+        timeout: 30000,
         headers: { 'Content-Type': 'application/json' }
       }
     );

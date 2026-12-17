@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useTheme } from '@/components/ThemeProvider';
 import { getMonacoLanguage, LANGUAGES, getLanguageById } from '@/config/languages';
+import { isDataScienceQuestion as checkDataScienceQuestion } from '@/lib/utils';
 import { 
   ArrowLeft, 
   Play, 
@@ -378,8 +379,7 @@ SELECT * FROM table_name;
       : [];
 
     try {
-      const isDataScienceQuestion =
-        question?.category === 'Machine Learning' || question?.category === 'Data Science';
+      const isDataScienceQuestion = checkDataScienceQuestion(question);
 
       if (isDataScienceQuestion) {
         const res = await fetch('/compiler/api/notebook/execute', {
@@ -495,6 +495,10 @@ SELECT * FROM table_name;
         maxScore: resultMax
       });
       stopRecording();
+      stopCamera();
+      if (typeof document !== 'undefined' && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
       toast.success('Submitted successfully! Score stored locally.', { id: toastId });
 
       // Capture submission snapshot if camera proctoring is enabled
@@ -650,24 +654,30 @@ SELECT * FROM table_name;
       setLastViolationReason(message);
       setIsViolationModalOpen(true);
 
-      const frameBase64 = captureFrame();
+      // Defer frame capture slightly so canvas encoding doesn't block UI thread during Esc/Alt+Tab
+      setTimeout(async () => {
+        let frameBase64: string | null = null;
+        try {
+          frameBase64 = captureFrame();
+        } catch {}
 
-      try {
-        await fetch('/compiler/api/proctoring/violation', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            assignmentId: assignment.id,
-            learnerId,
-            eventType,
-            severity,
-            snapshotBase64: frameBase64,
-            notes: message
-          })
-        });
-      } catch (err) {
-        console.warn('[Proctoring Solver] Violation sync error:', err);
-      }
+        try {
+          await fetch('/compiler/api/proctoring/violation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              assignmentId: assignment.id,
+              learnerId,
+              eventType,
+              severity,
+              snapshotBase64: frameBase64,
+              notes: message
+            })
+          });
+        } catch (err) {
+          console.warn('[Proctoring Solver] Violation sync error:', err);
+        }
+      }, 60);
     },
     [assignment.id, learnerId, captureFrame]
   );
@@ -1121,7 +1131,7 @@ SELECT * FROM table_name;
               <WebPreview htmlCode={code} />
             </div>
           </div>
-        ) : (question?.category === 'Machine Learning' || question?.category === 'Data Science') ? (
+        ) : checkDataScienceQuestion(question) ? (
           <DataScienceNotebook compact initialCode={code} onCodeChange={setCode} />
         ) : (
           /* Standard Monaco Editor */

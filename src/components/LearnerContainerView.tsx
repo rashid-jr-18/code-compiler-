@@ -84,7 +84,7 @@ export default function LearnerContainerView({
           onClick={fetchAssessments}
           variant="outline"
           size="sm"
-          className="h-8.5 w-8.5 p-0 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+          className="h-9 w-9 p-0 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
           title="Refresh Assessments"
         >
           <RotateCw size={14} className={isLoading ? 'animate-spin' : ''} />

@@ -200,7 +200,7 @@ export default function LanguageSwitcher({
     <div className={`relative ${className}`}>
       <motion.button
         type="button"
-        className={`flex items-center justify-between w-full h-8.5 px-2.5 text-left bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-600 hover:border-blue-500 dark:hover:border-blue-400 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-all text-xs font-semibold ${buttonClassName}`}
+        className={`flex items-center justify-between w-full h-9 px-3 text-left bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-600 hover:border-blue-500 dark:hover:border-blue-400 rounded-lg shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-all text-xs font-semibold ${buttonClassName}`}
         onClick={() => setIsOpen(!isOpen)}
         whileHover={{ scale: 1.01 }}
         whileTap={{ scale: 0.99 }}
