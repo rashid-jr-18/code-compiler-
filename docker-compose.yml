@@ -12,6 +12,11 @@ services:
       - "127.0.0.1:2000:2000"
     volumes:
       - ./data/piston/packages:/piston/packages
+    environment:
+      - PISTON_COMPILE_TIMEOUT=20000
+      - PISTON_COMPILE_CPU_TIME=25000
+      - PISTON_RUN_TIMEOUT=5000
+      - PISTON_RUN_CPU_TIME=5000
     tmpfs:
       - /tmp
     networks:

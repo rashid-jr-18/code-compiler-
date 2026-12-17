@@ -132,6 +132,19 @@ export default function CodeCompiler() {
     }
   };
 
+  const handleCodeChange = (value: string | undefined) => {
+    const nextCode = value || '';
+    setCode(nextCode);
+    if (!nextCode.trim()) {
+      setInput('');
+      setStdout('');
+      setStderr('');
+      setCompileOutput('');
+      setExecMeta(null);
+      setNeedsInteractiveInput(false);
+    }
+  };
+
   const handleRunCode = async () => {
     // HTML/CSS/JS runs strictly in the browser's sandboxed iframe (never via Piston)
     if (isWebMode) {
@@ -139,7 +152,7 @@ export default function CodeCompiler() {
       return;
     }
 
-    if (codeRequiresInput(code) && !input.trim()) {
+    if (codeRequiresInput(code)) {
       setDetectedPrompts(detectInputPrompts(code));
       setNeedsInteractiveInput(true);
       setActiveTab('stdout');
@@ -240,7 +253,7 @@ export default function CodeCompiler() {
                     height="100%"
                     language={getMonacoLanguage(selectedLanguage.id)}
                     value={code}
-                    onChange={value => setCode(value || '')}
+                    onChange={handleCodeChange}
                     beforeMount={registerMonacoThemes}
                     theme={preferences.colorTheme || (resolvedTheme === 'dark' ? 'vs-dark' : 'vs')}
                     options={{
@@ -270,10 +283,26 @@ export default function CodeCompiler() {
                 <SqlResultTable output={stdout} error={stderr} isLoading={isLoading} />
               ) : (
                 <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm p-4 flex flex-col flex-1 h-full">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                      Execution Output
-                    </h2>
+                  <div className="flex items-center justify-between mb-3 gap-2">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        Execution Output
+                      </h2>
+                      {input.trim() && !needsInteractiveInput && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDetectedPrompts(detectInputPrompts(code));
+                            setNeedsInteractiveInput(true);
+                            setActiveTab('stdout');
+                          }}
+                          className="text-[10px] px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 cursor-pointer font-medium"
+                          title="Edit or clear program stdin"
+                        >
+                          Edit Input
+                        </button>
+                      )}
+                    </div>
                     {execMeta && (
                       <div className="flex items-center gap-2 text-[11px] font-mono">
                         {execMeta.exitCode !== null && execMeta.exitCode !== undefined && (
@@ -349,17 +378,30 @@ export default function CodeCompiler() {
                                   value={input}
                                   onChange={e => setInput(e.target.value)}
                                 />
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <Button
                                     onClick={() => executeWithInput(input)}
                                     size="sm"
                                     variant="success"
                                     className="h-8 px-3 text-xs font-semibold text-white cursor-pointer"
                                   >
-                                    Submit Input & Run
+                                    Submit Input &amp; Run
                                   </Button>
+                                  {input && (
+                                    <Button
+                                      onClick={() => setInput('')}
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-8 px-3 text-xs font-semibold cursor-pointer"
+                                    >
+                                      Clear Input
+                                    </Button>
+                                  )}
                                   <Button
-                                    onClick={() => executeWithInput('')}
+                                    onClick={() => {
+                                      setInput('');
+                                      executeWithInput('');
+                                    }}
                                     size="sm"
                                     variant="outline"
                                     className="h-8 px-3 text-xs font-semibold cursor-pointer"

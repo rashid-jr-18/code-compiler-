@@ -76,7 +76,14 @@ export async function POST(req: NextRequest) {
     let limitReached = false;
     let actionRequired: string | null = null;
 
-    if (proctoringConfig && eventType !== 'PERIODIC_SNAPSHOT') {
+    const softOnlyEvents = new Set([
+      'PERIODIC_SNAPSHOT',
+      'LOOKING_AWAY',
+      'NO_FACE_DETECTED',
+      'MULTIPLE_FACES',
+      'AUTO_SUBMIT_CAPTURED'
+    ]);
+    if (proctoringConfig && !softOnlyEvents.has(eventType)) {
       const limit = proctoringConfig.violationLimit || 3;
       if (session.totalViolations >= limit) {
         limitReached = true;

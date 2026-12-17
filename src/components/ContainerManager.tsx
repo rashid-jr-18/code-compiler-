@@ -290,10 +290,7 @@ export default function ContainerManager({
       <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
-              Parent Container
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
               {course.code || course.title.split(':')[0]}
             </span>
           </div>
@@ -302,7 +299,7 @@ export default function ContainerManager({
             <span className="truncate">{container.name}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Assessment Management • Create and manage child assessments for this module
+            Assessment Management • Create and manage assessments for this module
           </p>
         </div>
 
@@ -545,10 +542,10 @@ export default function ContainerManager({
                 <div>
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <PlusCircle className="text-blue-600 dark:text-blue-400" />
-                    Create Child Assessment
+                    Create Assessment
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Adding to parent container: <span className="font-semibold text-slate-900 dark:text-white">{container.name}</span>
+                    Module: <span className="font-semibold text-slate-900 dark:text-white">{container.name}</span>
                   </p>
                 </div>
                 <button

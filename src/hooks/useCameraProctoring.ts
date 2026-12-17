@@ -7,6 +7,7 @@ interface UseCameraProctoringOptions {
   learnerId: string;
   enabled: boolean;
   snapshotIntervalSeconds?: number;
+  enableAttentionMonitoring?: boolean;
   onSnapshotTaken?: (evidenceUrl?: string) => void;
 }
 
@@ -15,6 +16,7 @@ export function useCameraProctoring({
   learnerId,
   enabled,
   snapshotIntervalSeconds = 30,
+  enableAttentionMonitoring = true,
   onSnapshotTaken
 }: UseCameraProctoringOptions) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -150,7 +152,7 @@ export function useCameraProctoring({
     }
   }, []);
 
-  // Periodic heartbeat snapshot capture
+  // Periodic heartbeat snapshot capture + optional browser-native AI face/attention check
   useEffect(() => {
     if (!enabled || !isStreaming) return;
 
@@ -159,6 +161,45 @@ export function useCameraProctoring({
       const frameBase64 = captureFrame();
       if (!frameBase64) return;
 
+      let eventType: 'PERIODIC_SNAPSHOT' | 'NO_FACE_DETECTED' | 'MULTIPLE_FACES' | 'LOOKING_AWAY' = 'PERIODIC_SNAPSHOT';
+      let severity: 'INFO' | 'WARNING' = 'INFO';
+      let notes = 'Automated periodic heartbeat verification frame';
+
+      if (enableAttentionMonitoring && typeof window !== 'undefined' && 'FaceDetector' in window && videoRef.current) {
+        try {
+          const video = videoRef.current;
+          if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+            const FaceDetectorCtor = (window as unknown as {
+              FaceDetector: new (opts?: { fastMode?: boolean; maxDetectedFaces?: number }) => {
+                detect: (image: HTMLVideoElement) => Promise<Array<{ boundingBox: { x: number; y: number; width: number; height: number } }>>;
+              };
+            }).FaceDetector;
+            const detector = new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 3 });
+            const faces = await detector.detect(video);
+
+            if (faces.length === 0) {
+              eventType = 'NO_FACE_DETECTED';
+              severity = 'INFO';
+              notes = 'Attention flag: Face not clearly visible in frame';
+            } else if (faces.length > 1) {
+              eventType = 'MULTIPLE_FACES';
+              severity = 'WARNING';
+              notes = `Attention flag: Multiple faces (${faces.length}) detected in frame`;
+            } else {
+              const box = faces[0].boundingBox;
+              const centerX = (box.x + box.width / 2) / video.videoWidth;
+              if (centerX < 0.25 || centerX > 0.75) {
+                eventType = 'LOOKING_AWAY';
+                severity = 'INFO';
+                notes = 'Attention flag: Student looking away from screen';
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('[Proctoring] FaceDetector check skipped:', err);
+        }
+      }
+
       try {
         const res = await fetch('/compiler/api/proctoring/violation', {
           method: 'POST',
@@ -166,10 +207,10 @@ export function useCameraProctoring({
           body: JSON.stringify({
             assignmentId,
             learnerId,
-            eventType: 'PERIODIC_SNAPSHOT',
-            severity: 'INFO',
+            eventType,
+            severity,
             snapshotBase64: frameBase64,
-            notes: 'Automated periodic heartbeat verification frame'
+            notes
           })
         });
 
@@ -183,7 +224,7 @@ export function useCameraProctoring({
     }, intervalMs);
 
     return () => clearInterval(intervalTimer);
-  }, [enabled, isStreaming, assignmentId, learnerId, snapshotIntervalSeconds, captureFrame, onSnapshotTaken]);
+  }, [enabled, isStreaming, assignmentId, learnerId, snapshotIntervalSeconds, enableAttentionMonitoring, captureFrame, onSnapshotTaken]);
 
   // Cleanup on unmount
   useEffect(() => {

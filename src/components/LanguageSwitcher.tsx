@@ -3,15 +3,14 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, Code, Search, Check } from 'lucide-react';
-import { LANGUAGES } from '@/config/languages';
 import { useEditorStore } from '@/store/editorStore';
 import { Language } from '@/types';
-
-interface PistonRuntime {
-  language: string;
-  version: string;
-  aliases: string[];
-}
+import {
+  PistonRuntime,
+  fetchLiveRuntimes,
+  getCachedRuntimes,
+  resolveStandardLanguages,
+} from '@/lib/standard-languages';
 
 interface LanguageSwitcherProps {
   className?: string;
@@ -20,52 +19,6 @@ interface LanguageSwitcherProps {
   supportedLanguages?: number[]; // Optional filter for supported language IDs
   selectedLanguage?: Language;
   onLanguageSelect?: (language: Language) => void;
-}
-
-// UI Language ID -> Piston runtime language identifier
-const ID_TO_PISTON_LANG: Record<number, { pistonId: string; label?: string }> = {
-  71: { pistonId: 'python', label: 'Python3' },
-  54: { pistonId: 'c++', label: 'C++' },
-  62: { pistonId: 'java', label: 'Java' },
-  63: { pistonId: 'javascript', label: 'JavaScript' },
-  74: { pistonId: 'typescript', label: 'TypeScript' },
-  51: { pistonId: 'csharp.net', label: 'C#' },
-  50: { pistonId: 'c', label: 'C' },
-  60: { pistonId: 'go', label: 'Go' },
-  78: { pistonId: 'kotlin', label: 'Kotlin' },
-  83: { pistonId: 'swift', label: 'Swift' },
-  73: { pistonId: 'rust', label: 'Rust' },
-  72: { pistonId: 'ruby', label: 'Ruby' },
-  68: { pistonId: 'php', label: 'PHP' },
-  90: { pistonId: 'dart', label: 'Dart' },
-  81: { pistonId: 'scala', label: 'Scala' },
-  57: { pistonId: 'elixir', label: 'Elixir' },
-  58: { pistonId: 'erlang', label: 'Erlang' },
-  82: { pistonId: 'sqlite3', label: 'SQL' },
-  46: { pistonId: 'bash', label: 'Bash' },
-};
-
-// Module-level cache for live Piston runtimes
-let cachedRuntimes: PistonRuntime[] | null = null;
-let runtimesPromise: Promise<PistonRuntime[]> | null = null;
-
-async function fetchLiveRuntimes(): Promise<PistonRuntime[]> {
-  if (cachedRuntimes) return cachedRuntimes;
-  if (!runtimesPromise) {
-    runtimesPromise = fetch('/compiler/api/piston/runtimes')
-      .then(async (res) => {
-        if (!res.ok) return [];
-        const data = await res.json();
-        return Array.isArray(data) ? data : [];
-      })
-      .catch(() => [])
-      .then((list) => {
-        if (list.length > 0) cachedRuntimes = list;
-        runtimesPromise = null;
-        return list;
-      });
-  }
-  return runtimesPromise;
 }
 
 export default function LanguageSwitcher({
@@ -82,7 +35,7 @@ export default function LanguageSwitcher({
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [runtimes, setRuntimes] = useState<PistonRuntime[] | null>(cachedRuntimes);
+  const [runtimes, setRuntimes] = useState<PistonRuntime[] | null>(getCachedRuntimes);
 
   useEffect(() => {
     let mounted = true;
@@ -94,77 +47,11 @@ export default function LanguageSwitcher({
     };
   }, []);
 
-  // Build map of pistonId/alias -> installed version
-  const runtimeVersionMap = useMemo(() => {
-    const map = new Map<string, string>();
-    if (!runtimes) return map;
-    for (const rt of runtimes) {
-      map.set(rt.language.toLowerCase(), rt.version);
-      for (const alias of rt.aliases || []) {
-        if (!map.has(alias.toLowerCase())) {
-          map.set(alias.toLowerCase(), rt.version);
-        }
-      }
-    }
-    return map;
-  }, [runtimes]);
-
-  // Standard LeetCode-style language IDs (plus HTML & SQL)
-  const STANDARD_IDS = new Set([71, 54, 50, 62, 63, 74, 51, 60, 73, 78, 83, 72, 68, 90, 81, 57, 58, 82, 46, 100]);
-
   // Filter languages by live runtimes (keep HTML in-browser; standard languages only)
-  const availableLanguages = useMemo(() => {
-    const hasSpecificSubset =
-      supportedLanguages && supportedLanguages.length > 0 && supportedLanguages.length < 25;
-    const base = hasSpecificSubset
-      ? LANGUAGES.filter((lang) => supportedLanguages.includes(lang.id))
-      : LANGUAGES.filter((lang) => STANDARD_IDS.has(lang.id));
-
-    if (!runtimes || runtimes.length === 0) {
-      const seenFallback = new Set<string>();
-      return base
-        .map((lang) => {
-          const mapping = ID_TO_PISTON_LANG[lang.id];
-          return {
-            ...lang,
-            name: mapping?.label || lang.name.replace(/\s*\(.*?\)/g, '').trim(),
-          };
-        })
-        .filter((lang) => {
-          const mapping = ID_TO_PISTON_LANG[lang.id];
-          const key = (mapping?.pistonId || lang.name).toLowerCase();
-          if (seenFallback.has(key)) return false;
-          seenFallback.add(key);
-          return true;
-        });
-    }
-
-    const mapped = base
-      .filter((lang) => {
-        if (lang.id === 100 || lang.extension === 'html') return true; // Browser-rendered HTML/CSS/JS
-        const mapping = ID_TO_PISTON_LANG[lang.id];
-        const key = (mapping?.pistonId || lang.extension).toLowerCase();
-        return runtimeVersionMap.has(key);
-      })
-      .map((lang) => {
-        const mapping = ID_TO_PISTON_LANG[lang.id];
-        const cleanName = mapping?.label || lang.name.replace(/\s*\(.*?\)/g, '').trim();
-        return {
-          ...lang,
-          name: cleanName,
-        };
-      });
-
-    // Deduplicate so each language (e.g., C++, Java, C, C#) appears only once
-    const seen = new Set<string>();
-    return mapped.filter((lang) => {
-      const mapping = ID_TO_PISTON_LANG[lang.id];
-      const key = (mapping?.pistonId || lang.name).toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [supportedLanguages, runtimes, runtimeVersionMap]);
+  const availableLanguages = useMemo(
+    () => resolveStandardLanguages(runtimes, supportedLanguages).available,
+    [supportedLanguages, runtimes]
+  );
 
   // Auto-sync if selected language is not supported or not installed
   useEffect(() => {

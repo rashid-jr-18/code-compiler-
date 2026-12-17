@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { EXECUTION_LANGUAGES, getExecutionConfig } from '@/lib/execution-languages';
+import { executionQueue, ExecutionPriority } from '@/lib/execution-queue';
 import {
   PistonExecuteRequest,
   PistonExecuteResponse,
@@ -135,7 +136,8 @@ export async function executeWithPiston(
   sourceCode: string,
   languageInput: number | string,
   stdin: string = '',
-  customApiUrl?: string
+  customApiUrl?: string,
+  priority: ExecutionPriority = 'high'
 ): Promise<UnifiedExecutionResult> {
   const langInfo = resolveLanguage(languageInput);
 
@@ -166,18 +168,21 @@ export async function executeWithPiston(
       stdin: stdin || ''
     };
 
-    const startTime = Date.now();
-    const response = await axios.post<PistonExecuteResponse>(
-      `${apiUrl.replace(/\/$/, '')}/execute`,
-      pistonPayload,
-      {
-        timeout: 30000,
-        headers: { 'Content-Type': 'application/json' }
-      }
-    );
-
-    const data = response.data;
-    const executionTime = ((Date.now() - startTime) / 1000).toFixed(3);
+    const { data, executionTime } = await executionQueue.enqueue(priority, async () => {
+      const startTime = Date.now();
+      const response = await axios.post<PistonExecuteResponse>(
+        `${apiUrl.replace(/\/$/, '')}/execute`,
+        pistonPayload,
+        {
+          timeout: 30000,
+          headers: { 'Content-Type': 'application/json' }
+        }
+      );
+      return {
+        data: response.data,
+        executionTime: ((Date.now() - startTime) / 1000).toFixed(3),
+      };
+    });
 
     // Check compilation status
     if (data.compile && data.compile.code !== 0) {

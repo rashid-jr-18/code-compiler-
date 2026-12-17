@@ -266,6 +266,7 @@ export interface InstitutionPolicy {
 export interface ProctoringConfig {
   enableCamera: boolean;
   enableKiosk: boolean;
+  enableAttentionMonitoring?: boolean;
   violationLimit: number;
   actionOnLimit: 'AUTO_SUBMIT' | 'FLAG_REVIEW' | 'WARN_ONLY';
   snapshotIntervalSeconds?: number;
@@ -279,7 +280,8 @@ export type ProctoringEventType =
   | 'PERIODIC_SNAPSHOT'
   | 'CAMERA_OFFLINE'
   | 'MULTIPLE_FACES'
-  | 'NO_FACE_DETECTED';
+  | 'NO_FACE_DETECTED'
+  | 'LOOKING_AWAY';
 
 export interface ProctoringEvent {
   id: string;

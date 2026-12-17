@@ -5,6 +5,7 @@
  */
 
 import { executeWithPiston, resolveLanguage, UnifiedExecutionResult } from '@/lib/piston';
+import { ExecutionPriority } from '@/lib/execution-queue';
 import { ExecutionResult } from '@/types';
 
 export interface NormalizedExecutionResult {
@@ -28,9 +29,10 @@ export async function executeCode(
   sourceCode: string,
   languageId: number,
   stdin: string = '',
-  timeoutMs: number = 10000
+  timeoutMs: number = 10000,
+  priority: ExecutionPriority = 'normal'
 ): Promise<NormalizedExecutionResult> {
-  const rawResult: UnifiedExecutionResult = await executeWithPiston(sourceCode, languageId, stdin);
+  const rawResult: UnifiedExecutionResult = await executeWithPiston(sourceCode, languageId, stdin, undefined, priority);
 
   const stdout = rawResult.stdout || '';
   const stderr = rawResult.stderr || '';

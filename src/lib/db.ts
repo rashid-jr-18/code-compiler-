@@ -1501,7 +1501,14 @@ class PersistentDatabase {
       reviewStatus: 'PENDING'
     };
 
-    if (eventData.eventType !== 'PERIODIC_SNAPSHOT') {
+    const softOnlyEvents = new Set([
+      'PERIODIC_SNAPSHOT',
+      'LOOKING_AWAY',
+      'NO_FACE_DETECTED',
+      'MULTIPLE_FACES',
+      'AUTO_SUBMIT_CAPTURED'
+    ]);
+    if (!softOnlyEvents.has(eventData.eventType)) {
       session.totalViolations += 1;
     }
 

@@ -63,6 +63,7 @@ export default function SetAssignment({
   const [violationLimit, setViolationLimit] = useState(policy.minViolationLimit || 3);
   const [actionOnLimit, setActionOnLimit] = useState<'AUTO_SUBMIT' | 'FLAG_REVIEW' | 'WARN_ONLY'>('FLAG_REVIEW');
   const [snapshotInterval, setSnapshotInterval] = useState(30);
+  const [enableAttentionMonitoring, setEnableAttentionMonitoring] = useState(true);
 
   useEffect(() => {
     // Initial sync from store
@@ -189,6 +190,7 @@ export default function SetAssignment({
             violationLimit: Math.max(policy.minViolationLimit || 1, violationLimit),
             actionOnLimit: (actionOnLimit === 'AUTO_SUBMIT' && !policy.allowAutoSubmit) ? 'FLAG_REVIEW' : actionOnLimit,
             snapshotIntervalSeconds: snapshotInterval,
+            enableAttentionMonitoring: (policy.allowCameraProctoring && enableCamera) ? enableAttentionMonitoring : false,
           }
         })
       });
@@ -514,6 +516,25 @@ export default function SetAssignment({
                       <option value="WARN_ONLY">⚠️ Warn Student Only (Silent logging)</option>
                     </select>
                   </div>
+
+                  {enableCamera && policy.allowCameraProctoring && (
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                          AI Attention &amp; Gaze Monitoring (Soft Flags)
+                        </span>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Flag looking away, missing face, or multiple faces for review without counting against violation warnings.
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={enableAttentionMonitoring}
+                        onChange={e => setEnableAttentionMonitoring(e.target.checked)}
+                        className="w-4 h-4 rounded accent-blue-600 cursor-pointer mt-0.5"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>

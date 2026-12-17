@@ -1,12 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuestionStore } from '@/store/questionStore';
 import { Question, TestCase } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input, TextArea } from '@/components/ui/input';
-import { LANGUAGES } from '@/config/languages';
+import {
+  PistonRuntime,
+  POPULAR_LANGUAGE_IDS,
+  fetchLiveRuntimes,
+  getCachedRuntimes,
+  resolveStandardLanguages,
+} from '@/lib/standard-languages';
 import toast from 'react-hot-toast';
 import { 
   BookOpen, 
@@ -45,6 +51,27 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
   const [difficulty, setDifficulty] = useState<'Easy' | 'Medium' | 'Hard'>('Easy');
   const [supportedLanguages, setSupportedLanguages] = useState<number[]>([71]); // Default to Python
   const [langSearch, setLangSearch] = useState('');
+  const [runtimes, setRuntimes] = useState<PistonRuntime[] | null>(getCachedRuntimes);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchLiveRuntimes().then((list) => {
+      if (mounted) setRuntimes(list);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const { available: availableStandardLanguages, missing: missingStandardLanguages } = useMemo(
+    () => resolveStandardLanguages(runtimes),
+    [runtimes]
+  );
+
+  const popularInstalledIds = useMemo(() => {
+    const installedSet = new Set(availableStandardLanguages.map((l) => l.id));
+    return POPULAR_LANGUAGE_IDS.filter((id) => installedSet.has(id));
+  }, [availableStandardLanguages]);
   const [timeLimit, setTimeLimit] = useState(5);
   const [memoryLimit, setMemoryLimit] = useState(128);
   const [sampleInput, setSampleInput] = useState('');
@@ -754,18 +781,18 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                 <div className="flex items-center gap-2 text-xs">
                   <button
                     type="button"
-                    onClick={() => setSupportedLanguages([71, 54, 50, 62, 63, 74, 51, 60, 73, 78, 83, 72, 68, 90, 81, 57, 58, 82, 46, 100])}
+                    onClick={() => setSupportedLanguages(availableStandardLanguages.map((l) => l.id))}
                     className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    Select All (20)
+                    Select All ({availableStandardLanguages.length})
                   </button>
                   <span>•</span>
                   <button
                     type="button"
-                    onClick={() => setSupportedLanguages([71, 63, 74, 62, 54, 50, 51, 60, 73, 68, 72, 78])}
+                    onClick={() => setSupportedLanguages(popularInstalledIds)}
                     className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    Popular (12)
+                    Popular ({popularInstalledIds.length})
                   </button>
                   <span>•</span>
                   <button
@@ -790,13 +817,10 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 max-h-56 overflow-y-auto p-1 border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-800/30">
-                {LANGUAGES.filter(lang =>
-                  [71, 54, 50, 62, 63, 74, 51, 60, 73, 78, 83, 72, 68, 90, 81, 57, 58, 82, 46, 100].includes(lang.id)
-                ).filter(lang => 
+                {availableStandardLanguages.filter(lang => 
                   lang.name.toLowerCase().includes(langSearch.toLowerCase()) ||
                   lang.extension.toLowerCase().includes(langSearch.toLowerCase())
                 ).map(language => {
-                  const cleanName = language.id === 71 ? 'Python3' : language.name.replace(/\s*\(.*?\)/g, '').trim();
                   return (
                   <button
                     key={language.id}
@@ -808,7 +832,7 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                         : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400 bg-white dark:bg-slate-800'
                     }`}
                   >
-                    <div className="font-semibold truncate">{cleanName}</div>
+                    <div className="font-semibold truncate">{language.name}</div>
                     <div className="text-[10px] opacity-70 flex items-center justify-between mt-1">
                       <span>.{language.extension}</span>
                     </div>
@@ -816,6 +840,11 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                   );
                 })}
               </div>
+              {missingStandardLanguages.length > 0 && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                  Not installed on Piston server ({missingStandardLanguages.length}): {missingStandardLanguages.map((l) => l.name).join(', ')}
+                </p>
+              )}
             </div>
             )}
           </motion.div>

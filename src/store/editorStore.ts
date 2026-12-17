@@ -58,6 +58,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setSelectedLanguage: (language: Language) => set(() => ({
     selectedLanguage: language,
     code: language.defaultCode,
+    input: '',
     stdout: '',
     stderr: '',
     compileOutput: ''

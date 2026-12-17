@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EduTech Compiler - Install Languages into Piston Container
+# EduTech Compiler - Install Standard Languages into Piston Container
 # ==============================================================================
 
 set -e
 
-echo "=== Installing Essential Languages into Piston ==="
+echo "=== Installing All 18 Piston Packages (Covers All 20 Standard Languages) ==="
 
-# Languages list
-LANGUAGES=("python" "node" "gcc" "typescript" "java" "sqlite3" "bash" "go" "rust")
+# 18 Piston packages (gcc covers both C & C++; HTML runs in browser)
+LANGUAGES=("python" "gcc" "java" "node" "typescript" "dotnet" "go" "rust" "kotlin" "swift" "ruby" "php" "dart" "scala" "elixir" "erlang" "sqlite3" "bash")
 
 for LANG in "${LANGUAGES[@]}"; do
   echo "Installing $LANG..."
-  docker exec piston_api node /piston/cli/index.js ppman install "$LANG" || \
-  curl -s -X POST http://localhost:2000/api/v2/packages -H "Content-Type: application/json" -d "{\"language\":\"$LANG\"}" || true
+  curl -fsS -X POST http://localhost:2000/api/v2/packages \
+    -H "Content-Type: application/json" \
+    -d "{\"language\":\"$LANG\",\"version\":\"*\"}" || echo "Failed or already installed: $LANG"
 done
 
 echo ""
