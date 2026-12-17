@@ -708,6 +708,26 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
             </div>
 
             {/* Supported Languages */}
+            {problemTrack === 'data-science' ? (
+              <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/30 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-mono text-xs font-bold">
+                    .py
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                      Python3 — Data Science & ML Notebook
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Locked to Python3 with numpy, pandas, matplotlib, seaborn & scikit-learn
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-600 text-white shrink-0">
+                  Python3 Only
+                </span>
+              </div>
+            ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -719,10 +739,10 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                 <div className="flex items-center gap-2 text-xs">
                   <button
                     type="button"
-                    onClick={() => setSupportedLanguages(LANGUAGES.map(l => l.id))}
+                    onClick={() => setSupportedLanguages([71, 54, 50, 62, 63, 74, 51, 60, 73, 78, 83, 72, 68, 90, 81, 57, 58, 82, 46, 100])}
                     className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    Select All ({LANGUAGES.length})
+                    Select All (20)
                   </button>
                   <span>•</span>
                   <button
@@ -747,7 +767,7 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
               <div className="relative">
                 <input
                   type="text"
-                  placeholder="Filter from 60+ languages (e.g. python, c++, rust, swift)..."
+                  placeholder="Filter languages (e.g. python, c++, java, go, rust)..."
                   value={langSearch}
                   onChange={e => setLangSearch(e.target.value)}
                   className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-900 dark:text-white"
@@ -755,10 +775,14 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 max-h-56 overflow-y-auto p-1 border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-800/30">
-                {LANGUAGES.filter(lang => 
+                {LANGUAGES.filter(lang =>
+                  [71, 54, 50, 62, 63, 74, 51, 60, 73, 78, 83, 72, 68, 90, 81, 57, 58, 82, 46, 100].includes(lang.id)
+                ).filter(lang => 
                   lang.name.toLowerCase().includes(langSearch.toLowerCase()) ||
                   lang.extension.toLowerCase().includes(langSearch.toLowerCase())
-                ).map(language => (
+                ).map(language => {
+                  const cleanName = language.id === 71 ? 'Python3' : language.name.replace(/\s*\(.*?\)/g, '').trim();
+                  return (
                   <button
                     key={language.id}
                     type="button"
@@ -769,15 +793,16 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
                         : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400 bg-white dark:bg-slate-800'
                     }`}
                   >
-                    <div className="font-semibold truncate">{language.name}</div>
+                    <div className="font-semibold truncate">{cleanName}</div>
                     <div className="text-[10px] opacity-70 flex items-center justify-between mt-1">
                       <span>.{language.extension}</span>
-                      <span>ID: {language.id}</span>
                     </div>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </div>
+            )}
           </motion.div>
 
           {/* Test Cases */}
