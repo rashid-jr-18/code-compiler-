@@ -273,6 +273,8 @@ export async function POST(request: NextRequest) {
     let course = db.getCourseByLtiContext(rawContextId) || db.getCourseById(courseId);
     if (!course) {
       course = db.createCourse(courseTitle, rawContextId);
+    } else if (courseTitle && courseTitle !== 'Brightspace Course' && course.title !== courseTitle) {
+      course = db.updateCourse(course.id, { title: courseTitle }) || course;
     }
     db.addCourseMember(course.id, userId, finalDbRole);
 

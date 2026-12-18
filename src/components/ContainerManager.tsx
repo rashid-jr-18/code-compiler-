@@ -294,13 +294,10 @@ export default function ContainerManager({
               {course.code || course.title.split(':')[0]}
             </span>
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-1.5 flex items-center gap-2 tracking-tight">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-2 tracking-tight">
             <Layers className="text-blue-600 dark:text-blue-400 shrink-0" size={20} />
             <span className="truncate">{container.name}</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Assessment Management • Create and manage assessments for this module
-          </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -352,23 +349,23 @@ export default function ContainerManager({
             Existing Assessments ({childAssessments.length})
           </h3>
           <span className="text-[11px] sm:text-xs text-slate-500">
-            Each child assessment has its own questions, submissions, and export.
+            Each assessment has its own questions, submissions, and export.
           </span>
         </div>
 
         {isLoading ? (
           <div className="text-center py-12 text-slate-400 animate-pulse text-sm">
-            Loading child assessments...
+            Loading assessments...
           </div>
         ) : childAssessments.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 p-8 sm:p-12 rounded-xl text-center border border-slate-300 dark:border-slate-800 space-y-4 shadow-sm">
             <BookOpen size={42} className="mx-auto text-slate-400 opacity-60" />
             <div>
               <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                No child assessments in &quot;{container.name}&quot; yet
+                No assessments in &quot;{container.name}&quot; yet
               </h4>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                Click &quot;Set Assignment&quot; above to create your first dynamic child assessment (e.g. Python, Java, C Programming).
+                Click &quot;Set Assignment&quot; above to create your first coding assessment.
               </p>
             </div>
             <Button

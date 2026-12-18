@@ -13,9 +13,9 @@ export async function GET(request: NextRequest) {
 
   // If resourceLinkId is provided (e.g. from an LTI launch)
   if (resourceLinkId) {
-    let container = db.getContainerByResourceLink(resourceLinkId);
+    let container = db.getContainerByResourceLink(resourceLinkId, courseId || undefined);
 
-    // If it doesn't exist yet, auto-create it dynamically from launch parameters!
+    // If it doesn't exist yet for this course, auto-create it dynamically from launch parameters!
     if (!container && courseId) {
       container = db.createContainer({
         courseId,
@@ -24,6 +24,15 @@ export async function GET(request: NextRequest) {
         resourceLinkId,
         createdBy: auth.user.id
       });
+    } else if (
+      container &&
+      dynamicName &&
+      dynamicName !== 'Assessments' &&
+      dynamicName !== 'Programming' &&
+      container.name !== dynamicName
+    ) {
+      // Sync updated Brightspace activity title dynamically
+      container = db.updateContainer(container.id, { name: dynamicName }) || container;
     }
 
     if (container) {

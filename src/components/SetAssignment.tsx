@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { Question, Course, CourseMember } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input, TextArea } from '@/components/ui/input';
-import { PlusCircle, Calendar, Clock, CheckSquare, Square, Users, BookOpen, Save, Award, Search, Filter, X, Shield, ShieldAlert, Camera, Monitor, AlertTriangle, Lock } from 'lucide-react';
+import { PlusCircle, Calendar, Clock, CheckSquare, Square, Users, BookOpen, Save, Award, Search, Filter, X, Shield, ShieldAlert, Camera, Monitor, AlertTriangle, Lock, ChevronDown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useQuestionStore } from '@/store/questionStore';
 import { useAdminStore } from '@/store/adminStore';
@@ -46,6 +46,7 @@ export default function SetAssignment({
   const [selectedQuestions, setSelectedQuestions] = useState<Array<{ questionId: string; points: number; allowedLanguages?: number[] }>>([]);
   const [enrolledLearners, setEnrolledLearners] = useState<CourseMember[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [openLangPickerId, setOpenLangPickerId] = useState<string | null>(null);
   const [runtimes, setRuntimes] = useState<PistonRuntime[] | null>(getCachedRuntimes);
 
   useEffect(() => {
@@ -158,16 +159,26 @@ export default function SetAssignment({
     );
   };
 
-  const updateQuestionLanguages = (questionId: string, languageId: number | 'ALL') => {
+  const setQuestionLanguageList = (questionId: string, languages: number[] | undefined) => {
+    setSelectedQuestions(prev =>
+      prev.map(q => q.questionId === questionId ? { ...q, allowedLanguages: languages } : q)
+    );
+  };
+
+  const toggleQuestionLanguage = (questionId: string, languageId: number) => {
     setSelectedQuestions(prev =>
       prev.map(q => {
-        if (q.questionId === questionId) {
-          return {
-            ...q,
-            allowedLanguages: languageId === 'ALL' ? undefined : [languageId]
-          };
+        if (q.questionId !== questionId) return q;
+        const current = q.allowedLanguages;
+        if (!current || current.length === 0) {
+          return { ...q, allowedLanguages: [languageId] };
         }
-        return q;
+        const exists = current.includes(languageId);
+        const next = exists ? current.filter(id => id !== languageId) : [...current, languageId];
+        return {
+          ...q,
+          allowedLanguages: next.length === 0 ? undefined : next,
+        };
       })
     );
   };
@@ -575,67 +586,139 @@ export default function SetAssignment({
                 <p className="text-[11px] text-slate-400">Click &quot;+ Add&quot; or check boxes in the library on the right.</p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1 divide-y divide-slate-100 dark:divide-slate-800/60">
+              <div className="space-y-2 max-h-96 overflow-y-auto pr-1 divide-y divide-slate-100 dark:divide-slate-800/60">
                 {selectedQuestions.map((item, idx) => {
                   const q = availableQuestions.find(aq => aq.id === item.questionId);
+                  const selectedLangIds = item.allowedLanguages;
+                  const isCustomSubset = Boolean(selectedLangIds && selectedLangIds.length > 0 && selectedLangIds.length < availableStandardLanguages.length);
+                  const langButtonLabel = !isCustomSubset
+                    ? `All Languages (${availableStandardLanguages.length})`
+                    : selectedLangIds!.length === 1
+                    ? `${availableStandardLanguages.find(l => l.id === selectedLangIds![0])?.name || '1 Lang'} only`
+                    : `${selectedLangIds!.length} Languages`;
+                  const isPickerOpen = openLangPickerId === item.questionId;
+
                   return (
-                    <div key={item.questionId} className="pt-2 first:pt-0 flex items-center justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <span className="text-[11px] font-bold text-slate-400">{idx + 1}.</span>
-                          <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                            {q?.title || item.questionId}
-                          </span>
+                    <div key={item.questionId} className="pt-2 first:pt-0 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 truncate">
+                            <span className="text-[11px] font-bold text-slate-400">{idx + 1}.</span>
+                            <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                              {q?.title || item.questionId}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className={`text-[10px] font-semibold ${
+                              q?.difficulty?.toLowerCase() === 'easy' ? 'text-teal-600' :
+                              q?.difficulty?.toLowerCase() === 'hard' ? 'text-rose-500' : 'text-amber-500'
+                            }`}>
+                              {q?.difficulty || 'Medium'}
+                            </span>
+                            <span className="text-slate-300">•</span>
+                            <span className="text-[10px] text-slate-400">{q?.category || 'Algorithm'}</span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className={`text-[10px] font-semibold ${
-                            q?.difficulty?.toLowerCase() === 'easy' ? 'text-teal-600' :
-                            q?.difficulty?.toLowerCase() === 'hard' ? 'text-rose-500' : 'text-amber-500'
-                          }`}>
-                            {q?.difficulty || 'Medium'}
-                          </span>
-                          <span className="text-slate-300">•</span>
-                          <span className="text-[10px] text-slate-400">{q?.category || 'Algorithm'}</span>
+
+                        {/* Points Editor, Multi-Language Selector & Remove Button */}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setOpenLangPickerId(isPickerOpen ? null : item.questionId)}
+                            className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border flex items-center gap-1.5 transition-colors cursor-pointer ${
+                              isCustomSubset
+                                ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 text-blue-700 dark:text-blue-300'
+                                : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                            title="Choose specific allowed languages (1, 5, or all 20)"
+                          >
+                            <span>{langButtonLabel}</span>
+                            <ChevronDown size={12} className={`transition-transform ${isPickerOpen ? 'rotate-180' : ''}`} />
+                          </button>
+
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              min="1"
+                              max="200"
+                              value={item.points}
+                              onChange={e => updateQuestionPoints(item.questionId, Number(e.target.value) || 1)}
+                              className="w-12 h-7 px-1 text-center font-bold bg-slate-50 dark:bg-slate-800 border border-blue-400 rounded-lg text-xs"
+                            />
+                            <span className="text-[10px] text-slate-400">pts</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleQuestionSelection(item.questionId)}
+                            className="p-1 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                            title="Remove problem"
+                          >
+                            <X size={14} />
+                          </button>
                         </div>
                       </div>
 
-                      {/* Points Editor, Language Selector & Remove Button */}
-                      <div className="flex items-center gap-2 shrink-0">
-                        {/* Language Restriction Selector */}
-                        <select
-                          value={item.allowedLanguages && item.allowedLanguages.length === 1 ? item.allowedLanguages[0] : 'ALL'}
-                          onChange={e => updateQuestionLanguages(item.questionId, e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-                          className="h-7 px-2 text-[11px] font-medium bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                          title="Restrict allowed programming language for this problem"
-                        >
-                          <option value="ALL">All Languages ({availableStandardLanguages.length})</option>
-                          {availableStandardLanguages.map(lang => (
-                            <option key={lang.id} value={lang.id}>
-                              {lang.name} only
-                            </option>
-                          ))}
-                        </select>
+                      {isPickerOpen && (
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-slate-600 dark:text-slate-300">
+                              {isCustomSubset
+                                ? `${selectedLangIds!.length} language(s) selected`
+                                : `All ${availableStandardLanguages.length} languages allowed`}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setQuestionLanguageList(item.questionId, undefined)}
+                                className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
+                              >
+                                All ({availableStandardLanguages.length})
+                              </button>
+                              <span className="text-slate-300">•</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const top5 = [71, 62, 54, 50, 63].filter(id =>
+                                    availableStandardLanguages.some(l => l.id === id)
+                                  );
+                                  setQuestionLanguageList(item.questionId, top5);
+                                }}
+                                className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
+                              >
+                                Top 5
+                              </button>
+                              <span className="text-slate-300">•</span>
+                              <button
+                                type="button"
+                                onClick={() => setOpenLangPickerId(null)}
+                                className="px-2 py-0.5 rounded bg-blue-600 text-white font-semibold cursor-pointer"
+                              >
+                                Done
+                              </button>
+                            </div>
+                          </div>
 
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="number"
-                            min="1"
-                            max="200"
-                            value={item.points}
-                            onChange={e => updateQuestionPoints(item.questionId, Number(e.target.value) || 1)}
-                            className="w-12 h-7 px-1 text-center font-bold bg-slate-50 dark:bg-slate-800 border border-blue-400 rounded-lg text-xs"
-                          />
-                          <span className="text-[10px] text-slate-400">pts</span>
+                          <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                            {availableStandardLanguages.map(lang => {
+                              const isPicked = Boolean(selectedLangIds && selectedLangIds.includes(lang.id));
+                              return (
+                                <button
+                                  key={lang.id}
+                                  type="button"
+                                  onClick={() => toggleQuestionLanguage(item.questionId, lang.id)}
+                                  className={`px-2 py-1 rounded-md border text-[11px] font-medium text-left truncate transition-colors cursor-pointer ${
+                                    isPicked
+                                      ? 'bg-blue-600 text-white border-blue-600'
+                                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-blue-400'
+                                  }`}
+                                >
+                                  {lang.name}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleQuestionSelection(item.questionId)}
-                          className="p-1 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
-                          title="Remove problem"
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
+                      )}
                     </div>
                   );
                 })}

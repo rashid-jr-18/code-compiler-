@@ -283,29 +283,12 @@ export default function MainApp() {
               EduTech Compiler
             </span>
             <span className="text-slate-300 dark:text-slate-700 shrink-0">•</span>
-            {availableCourses.length > 1 ? (
-              <select
-                value={activeCourse.id}
-                onChange={e => {
-                  const c = availableCourses.find(item => item.id === e.target.value);
-                  if (c) {
-                    setActiveCourse(c);
-                    localStorage.setItem('dev_course_id', c.id);
-                  }
-                }}
-                className="text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-0.5 focus:ring-1 focus:ring-blue-500 cursor-pointer max-w-[200px] truncate"
-              >
-                {availableCourses.map(c => (
-                  <option key={c.id} value={c.id} className="text-slate-900 dark:text-white bg-white dark:bg-slate-800">
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[220px]">
-                {activeCourse.title}
-              </span>
-            )}
+            <span
+              className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold truncate max-w-[240px]"
+              title={activeCourse.title}
+            >
+              {activeCourse.title}
+            </span>
           </div>
         </div>
 

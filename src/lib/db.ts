@@ -932,8 +932,10 @@ class PersistentDatabase {
     return this.containers.get(id);
   }
 
-  getContainerByResourceLink(resourceLinkId: string): AssessmentContainer | undefined {
-    return Array.from(this.containers.values()).find(c => c.resourceLinkId === resourceLinkId);
+  getContainerByResourceLink(resourceLinkId: string, courseId?: string): AssessmentContainer | undefined {
+    return Array.from(this.containers.values()).find(
+      c => c.resourceLinkId === resourceLinkId && (!courseId || c.courseId === courseId)
+    );
   }
 
   createContainer(data: Partial<AssessmentContainer> & { courseId: string; name: string }): AssessmentContainer {
