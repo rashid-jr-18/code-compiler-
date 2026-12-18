@@ -154,9 +154,9 @@ export function useCameraProctoring({
 
   // Periodic heartbeat snapshot capture + optional browser-native AI face/attention check
   useEffect(() => {
-    if (!enabled || !isStreaming) return;
+    if (!enabled || !isStreaming || snapshotIntervalSeconds <= 0) return;
 
-    const intervalMs = Math.max(10, snapshotIntervalSeconds) * 1000;
+    const intervalMs = Math.max(5, snapshotIntervalSeconds) * 1000;
     const intervalTimer = setInterval(async () => {
       const frameBase64 = captureFrame();
       if (!frameBase64) return;

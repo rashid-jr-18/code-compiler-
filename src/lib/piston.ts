@@ -186,10 +186,12 @@ export async function executeWithPiston(
 
     // Check compilation status
     if (data.compile && data.compile.code !== 0) {
+      const compileErr =
+        data.compile.stderr || data.compile.output || data.compile.message || 'Compilation failed';
       return {
         stdout: null,
-        stderr: data.compile.stderr || data.compile.output,
-        compile_output: data.compile.stderr || data.compile.output,
+        stderr: compileErr,
+        compile_output: compileErr,
         status: { id: 6, description: 'Compilation Error' },
         time: executionTime,
         memory: 0,
@@ -210,9 +212,14 @@ export async function executeWithPiston(
       statusDesc = 'Runtime Error (NZEC)';
     }
 
+    const fallbackErrorText =
+      statusId !== 3
+        ? run.stderr || run.message || run.output || run.stdout || `${statusDesc} (exit code ${run.code ?? 'non-zero'})`
+        : run.stderr || null;
+
     return {
       stdout: run.stdout || null,
-      stderr: run.stderr || null,
+      stderr: fallbackErrorText,
       compile_output: data.compile?.output || null,
       status: { id: statusId, description: statusDesc },
       time: executionTime,

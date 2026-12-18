@@ -2,7 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Assignment, AssignmentLearner, AuthoritativeSubmission, ProctoringSession } from '@/types';
+import {
+  Assignment,
+  AssignmentLearner,
+  AuthoritativeSubmission,
+  ProctoringSession,
+  PROCTORING_LIFECYCLE_EVENTS,
+  PROCTORING_SOFT_ATTENTION_EVENTS,
+} from '@/types';
 import { Button } from '@/components/ui/button';
 import { 
   CheckCircle2, 
@@ -22,7 +29,8 @@ import {
   Camera,
   ShieldAlert,
   AlertTriangle,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Folder
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -42,6 +50,7 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
   const [isLoading, setIsLoading] = useState(true);
   const [inspectItem, setInspectItem] = useState<ResultItem | null>(null);
   const [inspectTab, setInspectTab] = useState<'code' | 'proctoring'>('code');
+  const [snapshotFolder, setSnapshotFolder] = useState<'violations' | 'periodic' | 'attention'>('violations');
   const [selectedSnapshot, setSelectedSnapshot] = useState<string | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [lineItemUrl, setLineItemUrl] = useState<string | undefined>(assignment.lineItemUrl);
@@ -674,60 +683,129 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
                           </div>
                         </div>
 
-                        {/* Snapshot Gallery & Security Log Grid */}
-                        <div>
-                          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2.5 flex items-center gap-1.5">
-                            <ImageIcon size={14} className="text-blue-500" />
-                            <span>Captured Camera Frames ({inspectItem.proctoringSession.events?.filter(e => e.evidenceImageUrl).length || 0})</span>
-                          </h4>
+                        {/* Snapshot Folders: Violations vs Periodic Snapshots vs AI Attention */}
+                        {(() => {
+                          const allImageEvents = (inspectItem.proctoringSession.events || []).filter(
+                            e => e.evidenceImageUrl
+                          );
+                          const periodicFrames = allImageEvents.filter(e =>
+                            PROCTORING_LIFECYCLE_EVENTS.has(e.eventType)
+                          );
+                          const attentionFrames = allImageEvents.filter(e =>
+                            PROCTORING_SOFT_ATTENTION_EVENTS.has(e.eventType)
+                          );
+                          const violationFrames = allImageEvents.filter(
+                            e =>
+                              !PROCTORING_LIFECYCLE_EVENTS.has(e.eventType) &&
+                              !PROCTORING_SOFT_ATTENTION_EVENTS.has(e.eventType)
+                          );
 
-                          {inspectItem.proctoringSession.events?.filter(e => e.evidenceImageUrl).length === 0 ? (
-                            <div className="p-6 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-400">
-                              No image snapshots were captured during this exam session.
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                              {inspectItem.proctoringSession.events
-                                ?.filter(e => e.evidenceImageUrl)
-                                .map((evt, idx) => (
-                                  <div
-                                    key={evt.id || idx}
-                                    onClick={() => setSelectedSnapshot(evt.evidenceImageUrl || null)}
-                                    className="group relative bg-slate-900 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-blue-500 hover:shadow-md transition-all"
+                          const activeFrames =
+                            snapshotFolder === 'violations'
+                              ? violationFrames
+                              : snapshotFolder === 'attention'
+                              ? attentionFrames
+                              : periodicFrames;
+
+                          return (
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                                  <Folder size={14} className="text-blue-500" />
+                                  <span>Snapshot Folders ({allImageEvents.length})</span>
+                                </h4>
+
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSnapshotFolder('violations')}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                                      snapshotFolder === 'violations'
+                                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                                        : 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                                    }`}
                                   >
-                                    <div className="aspect-4/3 w-full bg-slate-950 flex items-center justify-center overflow-hidden">
-                                      <img
-                                        src={evt.evidenceImageUrl}
-                                        alt={`Evidence ${idx + 1}`}
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                                        loading="lazy"
-                                      />
-                                    </div>
+                                    <Folder size={12} />
+                                    <span>Violations ({violationFrames.length})</span>
+                                  </button>
 
-                                    <div className="p-2 bg-white dark:bg-slate-900 text-[10px]">
-                                      <div className="flex items-center justify-between gap-1">
-                                        <span className={`px-1.5 py-0.5 rounded-sm font-semibold truncate ${
-                                          evt.severity === 'CRITICAL' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' :
-                                          evt.severity === 'WARNING' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' :
-                                          'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                                        }`}>
-                                          {evt.eventType.replace(/_/g, ' ')}
-                                        </span>
-                                        <span className="text-slate-400 whitespace-nowrap">
-                                          {new Date(evt.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                                        </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSnapshotFolder('periodic')}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                                      snapshotFolder === 'periodic'
+                                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                                        : 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-950/40'
+                                    }`}
+                                  >
+                                    <Folder size={12} />
+                                    <span>Periodic Snapshots ({periodicFrames.length})</span>
+                                  </button>
+
+                                  {attentionFrames.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setSnapshotFolder('attention')}
+                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                                        snapshotFolder === 'attention'
+                                          ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                                          : 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 border-slate-200 dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                                      }`}
+                                    >
+                                      <Folder size={12} />
+                                      <span>Attention Flags ({attentionFrames.length})</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {activeFrames.length === 0 ? (
+                                <div className="p-6 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-400">
+                                  No snapshots in this folder.
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                                  {activeFrames.map((evt, idx) => (
+                                    <div
+                                      key={evt.id || idx}
+                                      onClick={() => setSelectedSnapshot(evt.evidenceImageUrl || null)}
+                                      className="group relative bg-slate-900 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-blue-500 hover:shadow-md transition-all"
+                                    >
+                                      <div className="aspect-4/3 w-full bg-slate-950 flex items-center justify-center overflow-hidden">
+                                        <img
+                                          src={evt.evidenceImageUrl}
+                                          alt={`Evidence ${idx + 1}`}
+                                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                          loading="lazy"
+                                        />
                                       </div>
-                                      {evt.notes && (
-                                        <p className="text-slate-500 dark:text-slate-400 truncate mt-1 text-[9.5px]">
-                                          {evt.notes}
-                                        </p>
-                                      )}
+
+                                      <div className="p-2 bg-white dark:bg-slate-900 text-[10px]">
+                                        <div className="flex items-center justify-between gap-1">
+                                          <span className={`px-1.5 py-0.5 rounded-sm font-semibold truncate ${
+                                            evt.severity === 'CRITICAL' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' :
+                                            evt.severity === 'WARNING' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' :
+                                            'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+                                          }`}>
+                                            {evt.eventType.replace(/_/g, ' ')}
+                                          </span>
+                                          <span className="text-slate-400 whitespace-nowrap">
+                                            {new Date(evt.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                          </span>
+                                        </div>
+                                        {evt.notes && (
+                                          <p className="text-slate-500 dark:text-slate-400 truncate mt-1 text-[9.5px]">
+                                            {evt.notes}
+                                          </p>
+                                        )}
+                                      </div>
                                     </div>
-                                  </div>
-                                ))}
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
+                          );
+                        })()}
 
                         {/* Full Audit Log Table */}
                         <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">

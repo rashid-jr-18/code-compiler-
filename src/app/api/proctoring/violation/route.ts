@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-import { PROCTORING_NON_VIOLATION_EVENTS } from '@/types';
+import {
+  PROCTORING_LIFECYCLE_EVENTS,
+  PROCTORING_NON_VIOLATION_EVENTS,
+  PROCTORING_SOFT_ATTENTION_EVENTS,
+} from '@/types';
 import fs from 'fs';
 import path from 'path';
 
@@ -35,17 +39,24 @@ export async function POST(req: NextRequest) {
         const base64Data = snapshotBase64.replace(/^data:image\/\w+;base64,/, '');
         const buffer = Buffer.from(base64Data, 'base64');
 
-        // Sanitized directory structure: data/proctoring/<assignmentId>/<learnerId>/
+        // Sanitized directory structure separated into folders:
+        // data/proctoring/<assignmentId>/<learnerId>/(violations|attention|periodic)/
         const safeAssignmentId = assignmentId.replace(/[^a-zA-Z0-9_-]/g, '_');
         const safeLearnerId = learnerId.replace(/[^a-zA-Z0-9_-]/g, '_');
         const safeEventType = eventType.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_');
+        const subFolder = PROCTORING_LIFECYCLE_EVENTS.has(eventType)
+          ? 'periodic'
+          : PROCTORING_SOFT_ATTENTION_EVENTS.has(eventType)
+          ? 'attention'
+          : 'violations';
 
         const proctoringDir = path.join(
           process.cwd(),
           'data',
           'proctoring',
           safeAssignmentId,
-          safeLearnerId
+          safeLearnerId,
+          subFolder
         );
 
         if (!fs.existsSync(proctoringDir)) {
@@ -56,7 +67,7 @@ export async function POST(req: NextRequest) {
         const filePath = path.join(proctoringDir, fileName);
 
         fs.writeFileSync(filePath, buffer);
-        evidenceImageUrl = `/compiler/api/proctoring/evidence/${safeAssignmentId}/${safeLearnerId}/${fileName}`;
+        evidenceImageUrl = `/compiler/api/proctoring/evidence/${safeAssignmentId}/${safeLearnerId}/${subFolder}/${fileName}`;
       } catch (fileErr) {
         console.error('[Proctoring API] Error saving snapshot image:', fileErr);
       }

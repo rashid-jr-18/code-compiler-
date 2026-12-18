@@ -46,8 +46,10 @@ export interface PistonStageResult {
   stdout: string;
   stderr: string;
   output: string;
-  code: number;
+  code: number | null;
   signal: string | null;
+  message?: string | null;
+  status?: string | null;
 }
 
 export interface PistonExecuteResponse {

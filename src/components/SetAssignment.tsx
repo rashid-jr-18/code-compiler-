@@ -458,17 +458,51 @@ export default function SetAssignment({
                 </div>
 
                 {enableCamera && policy.allowCameraProctoring && (
-                  <div className="mt-2.5 pt-2 border-t border-blue-100 dark:border-blue-900/50 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-600 dark:text-slate-400">Snapshot Frequency:</span>
-                    <select
-                      value={snapshotInterval}
-                      onChange={e => setSnapshotInterval(Number(e.target.value))}
-                      className="px-2 py-1 text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none"
-                    >
-                      <option value={15}>Every 15s (Strict)</option>
-                      <option value={30}>Every 30s (Balanced)</option>
-                      <option value={60}>Every 60s (Light)</option>
-                    </select>
+                  <div className="mt-2.5 pt-2 border-t border-blue-100 dark:border-blue-900/50 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                        Periodic Snapshot Interval:
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          max={600}
+                          value={snapshotInterval}
+                          onChange={e => {
+                            const val = parseInt(e.target.value, 10);
+                            setSnapshotInterval(Number.isNaN(val) ? 0 : Math.min(600, Math.max(0, val)));
+                          }}
+                          className="w-16 px-2 py-1 text-[11px] font-bold text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          title="Enter interval in seconds (0 = Violations only)"
+                        />
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {snapshotInterval === 0 ? 'sec (Off)' : 'sec'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {[
+                        { label: '15s', value: 15 },
+                        { label: '30s', value: 30 },
+                        { label: '60s', value: 60 },
+                        { label: '120s', value: 120 },
+                        { label: 'Violations Only', value: 0 },
+                      ].map(preset => (
+                        <button
+                          key={preset.value}
+                          type="button"
+                          onClick={() => setSnapshotInterval(preset.value)}
+                          className={`px-2 py-0.5 text-[10px] font-semibold rounded border cursor-pointer transition-colors ${
+                            snapshotInterval === preset.value
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

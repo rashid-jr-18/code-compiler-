@@ -7,9 +7,9 @@ export interface PistonRuntime {
   aliases: string[];
 }
 
-// Curated 20 standard programming & web languages supported by the platform
+// Curated standard programming & web languages supported by the platform
 export const STANDARD_LANGUAGE_IDS = [
-  71, 54, 50, 62, 63, 74, 51, 60, 73, 78, 83, 72, 68, 90, 81, 57, 58, 82, 46, 100,
+  71, 54, 50, 62, 63, 74, 51, 60, 73, 78, 83, 72, 68, 90, 81, 57, 58, 80, 82, 46, 100,
 ];
 
 export const POPULAR_LANGUAGE_IDS = [71, 63, 74, 62, 54, 50, 51, 60, 73, 68, 72, 78];
@@ -35,6 +35,7 @@ export const ID_TO_PISTON_LANG: Record<number, { pistonId: string; label?: strin
   81: { pistonId: 'scala', label: 'Scala' },
   57: { pistonId: 'elixir', label: 'Elixir' },
   58: { pistonId: 'erlang', label: 'Erlang' },
+  80: { pistonId: 'rscript', label: 'R' },
   82: { pistonId: 'sqlite3', label: 'SQL' },
   46: { pistonId: 'bash', label: 'Bash' },
   100: { pistonId: 'html', label: 'HTML' },

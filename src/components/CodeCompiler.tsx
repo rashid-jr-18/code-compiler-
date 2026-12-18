@@ -56,8 +56,19 @@ export default function CodeCompiler() {
   };
 
   const codeRequiresInput = (src: string): boolean => {
-    return /\b(input\s*\(|raw_input\s*\(|Scanner\b|BufferedReader\b|cin\s*>>|getline\s*\(|scanf\s*\(|gets\s*\(|Console\.ReadLine|readline\s*\()/i.test(
-      src
+    // Strip comments so commented examples or unused boilerplate don't falsely ask for stdin
+    const stripped = src
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '')
+      .replace(/^\s*#.*$/gm, '');
+
+    return (
+      /\b(input|raw_input)\s*\(/i.test(stripped) ||
+      /\bsys\.stdin\.(read|readline|readlines)\b/.test(stripped) ||
+      /\.\s*(next(Int|Long|Double|Float|Line|Boolean|Byte|Short|BigInteger|BigDecimal)?|hasNext\w*|readLine)\s*\(/.test(stripped) ||
+      /\b(cin\s*>>|getline\s*\(|scanf\s*\(|gets\s*\(|fgets\s*\(|getchar\s*\()/.test(stripped) ||
+      /\bConsole\.(ReadLine|ReadKey|Read)\s*\(/.test(stripped) ||
+      /\b(readline|readLine|readln|read_line|fmt\.Scan\w*)\s*\(/.test(stripped)
     );
   };
 
@@ -107,7 +118,7 @@ export default function CodeCompiler() {
 
       if (result.status?.id === 6) {
         toast.error('Compilation failed', { id: toastId });
-        setActiveTab('compile');
+        setActiveTab('stderr');
       } else if (result.status?.id !== 3) {
         toast.error('Execution error', { id: toastId });
         setActiveTab('stderr');
@@ -284,7 +295,7 @@ export default function CodeCompiler() {
                             setNeedsInteractiveInput(true);
                             setActiveTab('stdout');
                           }}
-                          className="text-[10px] px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 cursor-pointer font-medium"
+                          className="text-[10px] px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 cursor-pointer font-medium whitespace-nowrap shrink-0"
                           title="Edit or clear program stdin"
                         >
                           Edit Input
@@ -292,9 +303,9 @@ export default function CodeCompiler() {
                       )}
                     </div>
                     {execMeta && (
-                      <div className="flex items-center gap-2 text-[11px] font-mono">
+                      <div className="flex items-center gap-2 text-[11px] font-mono shrink-0">
                         {execMeta.exitCode !== null && execMeta.exitCode !== undefined && (
-                          <span className={`px-2 py-0.5 rounded border ${
+                          <span className={`px-2 py-0.5 rounded border whitespace-nowrap ${
                             execMeta.exitCode === 0
                               ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
                               : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800'
@@ -303,7 +314,7 @@ export default function CodeCompiler() {
                           </span>
                         )}
                         {execMeta.time && (
-                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
                             {execMeta.time}s
                           </span>
                         )}
@@ -316,24 +327,20 @@ export default function CodeCompiler() {
                     onValueChange={value => setActiveTab(value as 'stdout' | 'stderr' | 'compile')}
                     className="w-full flex-1 flex flex-col"
                   >
-                    <TabsList className="grid w-full grid-cols-3 bg-slate-200 dark:bg-slate-800 rounded-lg p-1 mb-3 border border-slate-300/70 dark:border-slate-700">
+                    <TabsList className="grid w-full grid-cols-2 bg-slate-200 dark:bg-slate-800 rounded-lg p-1 mb-3 border border-slate-300/70 dark:border-slate-700">
                       <TabsTrigger
                         value="stdout"
-                        className="text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-colors"
+                        className="text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-colors flex items-center justify-center gap-1.5"
                       >
-                        Output
+                        <span>Output</span>
+                        {stdout && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
                       </TabsTrigger>
                       <TabsTrigger
                         value="stderr"
-                        className="text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-colors"
+                        className="text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-colors flex items-center justify-center gap-1.5"
                       >
-                        Error
-                      </TabsTrigger>
-                      <TabsTrigger
-                        value="compile"
-                        className="text-xs font-medium data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-colors"
-                      >
-                        Compiler Log
+                        <span>Error</span>
+                        {(stderr || compileOutput) && <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
                       </TabsTrigger>
                     </TabsList>
 
@@ -405,17 +412,34 @@ export default function CodeCompiler() {
                             )
                           )}
                           {activeTab === 'stderr' && (
-                            stderr ? (
-                              <pre className="whitespace-pre-wrap text-rose-700 dark:text-rose-400 leading-relaxed font-mono">{stderr}</pre>
+                            (compileOutput || stderr) ? (
+                              (() => {
+                                const errBody = compileOutput || stderr;
+                                const isCompile = Boolean(compileOutput);
+                                const isTimeout = /time limit exceeded|timed out/i.test(errBody);
+                                const isSyntax = !isCompile && /syntaxerror|indentationerror|taberror|parse error|syntax error|unexpected token|unexpected end/i.test(errBody);
+                                const badgeLabel = isCompile
+                                  ? 'Compilation Error'
+                                  : isTimeout
+                                  ? 'Time Limit Exceeded'
+                                  : isSyntax
+                                  ? 'Syntax Error'
+                                  : 'Runtime Error';
+                                const badgeStyle = isCompile
+                                  ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                                  : 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+
+                                return (
+                                  <div className="space-y-2.5">
+                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-sans font-semibold ${badgeStyle}`}>
+                                      {badgeLabel}
+                                    </span>
+                                    <pre className="whitespace-pre-wrap text-rose-700 dark:text-rose-400 leading-relaxed font-mono">{errBody}</pre>
+                                  </div>
+                                );
+                              })()
                             ) : (
                               <span className="text-slate-400 dark:text-slate-500">No errors reported.</span>
-                            )
-                          )}
-                          {activeTab === 'compile' && (
-                            compileOutput ? (
-                              <pre className="whitespace-pre-wrap text-amber-700 dark:text-amber-300 leading-relaxed font-mono">{compileOutput}</pre>
-                            ) : (
-                              <span className="text-slate-400 dark:text-slate-500">No compiler messages.</span>
                             )
                           )}
                         </div>

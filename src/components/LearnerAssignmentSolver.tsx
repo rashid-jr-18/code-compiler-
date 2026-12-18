@@ -613,7 +613,7 @@ SELECT * FROM table_name;
     assignmentId: assignment.id,
     learnerId,
     enabled: isPreCheckDone && (proctoringConfig?.enableCamera || false),
-    snapshotIntervalSeconds: proctoringConfig?.snapshotIntervalSeconds || 30,
+    snapshotIntervalSeconds: proctoringConfig?.snapshotIntervalSeconds ?? 30,
     enableAttentionMonitoring: proctoringConfig?.enableAttentionMonitoring ?? true
   });
 
