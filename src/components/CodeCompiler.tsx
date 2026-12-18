@@ -7,12 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import toast, { Toaster } from 'react-hot-toast';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
-import { ThemeToggle } from '@/components/ThemeToggle';
 import { useTheme } from '@/components/ThemeProvider';
-import { Code2, Play, Terminal, Loader2, Settings, Globe, Database, Bug } from 'lucide-react';
+import { Code2, Play, Terminal, Loader2, Globe, Database, Bug } from 'lucide-react';
 import { getMonacoLanguage } from '@/config/languages';
 import { useEditorPreferences } from '@/hooks/useEditorPreferences';
-import EditorSettingsModal from '@/components/EditorSettingsModal';
 import DebugModal from '@/components/DebugModal';
 import { registerMonacoThemes } from '@/lib/monaco-themes';
 import WebPreview from '@/components/WebPreview';
@@ -20,13 +18,12 @@ import SqlResultTable from '@/components/SqlResultTable';
 import ResizableSplitPane from '@/components/ui/ResizableSplitPane';
 
 export default function CodeCompiler() {
-  const { setTheme, resolvedTheme } = useTheme();
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const { resolvedTheme } = useTheme();
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const [execMeta, setExecMeta] = useState<{ time?: string | null; exitCode?: number | null } | null>(null);
   const [needsInteractiveInput, setNeedsInteractiveInput] = useState(false);
   const [detectedPrompts, setDetectedPrompts] = useState<string[]>([]);
-  const { preferences, updatePreference } = useEditorPreferences();
+  const { preferences } = useEditorPreferences();
 
   const {
     selectedLanguage,
@@ -216,15 +213,6 @@ export default function CodeCompiler() {
                 </>
               )}
             </Button>
-
-            <button
-              onClick={() => setIsSettingsOpen(true)}
-              title="Editor Settings"
-              className="h-9 w-9 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0 cursor-pointer"
-            >
-              <Settings size={15} />
-            </button>
-            <ThemeToggle />
           </div>
         </div>
 
@@ -442,15 +430,6 @@ export default function CodeCompiler() {
           minLeftPercent={30}
           maxLeftPercent={70}
           storageKey="edutech_split_ratio_compiler"
-        />
-
-        <EditorSettingsModal
-          isOpen={isSettingsOpen}
-          onClose={() => setIsSettingsOpen(false)}
-          preferences={preferences}
-          onUpdate={updatePreference}
-          resolvedTheme={resolvedTheme}
-          setSystemTheme={setTheme}
         />
 
         <DebugModal

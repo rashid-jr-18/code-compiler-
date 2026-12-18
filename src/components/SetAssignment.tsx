@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Question, Course, CourseMember } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,12 @@ import toast from 'react-hot-toast';
 import { useQuestionStore } from '@/store/questionStore';
 import { useAdminStore } from '@/store/adminStore';
 import { isDataScienceQuestion } from '@/lib/utils';
+import {
+  PistonRuntime,
+  fetchLiveRuntimes,
+  getCachedRuntimes,
+  resolveStandardLanguages,
+} from '@/lib/standard-languages';
 
 interface SetAssignmentProps {
   course: Course;
@@ -40,6 +46,22 @@ export default function SetAssignment({
   const [selectedQuestions, setSelectedQuestions] = useState<Array<{ questionId: string; points: number; allowedLanguages?: number[] }>>([]);
   const [enrolledLearners, setEnrolledLearners] = useState<CourseMember[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [runtimes, setRuntimes] = useState<PistonRuntime[] | null>(getCachedRuntimes);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchLiveRuntimes().then((list) => {
+      if (mounted) setRuntimes(list);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const availableStandardLanguages = useMemo(
+    () => resolveStandardLanguages(runtimes).available,
+    [runtimes]
+  );
 
   // Search & Filter state for problem library
   const [problemTrack, setProblemTrack] = useState<'ALL' | 'PROGRAMMING' | 'DATA_SCIENCE'>('ALL');
@@ -247,11 +269,6 @@ export default function SetAssignment({
             <PlusCircle className="text-blue-600 dark:text-blue-400 shrink-0" size={20} />
             <span className="truncate">Set Course Assessment</span>
           </h2>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span>Container: <strong className="text-slate-700 dark:text-slate-300">{containerName || 'General Assessment'}</strong></span>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium">👥 {enrolledLearners.length || 7} Enrolled Learners will be assigned</span>
-          </div>
         </div>
 
         {/* Top Summary & Quick Actions */}
@@ -591,15 +608,12 @@ export default function SetAssignment({
                           className="h-7 px-2 text-[11px] font-medium bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
                           title="Restrict allowed programming language for this problem"
                         >
-                          <option value="ALL">🌐 All Languages</option>
-                          <option value="71">🐍 Python 3 only</option>
-                          <option value="62">☕ Java only</option>
-                          <option value="54">⚡ C++ only</option>
-                          <option value="50">🔧 C only</option>
-                          <option value="63">🟡 JavaScript only</option>
-                          <option value="74">🔷 TypeScript only</option>
-                          <option value="82">🗄️ SQL only</option>
-                          <option value="100">🌐 Web (HTML/CSS) only</option>
+                          <option value="ALL">All Languages ({availableStandardLanguages.length})</option>
+                          {availableStandardLanguages.map(lang => (
+                            <option key={lang.id} value={lang.id}>
+                              {lang.name} only
+                            </option>
+                          ))}
                         </select>
 
                         <div className="flex items-center gap-1">

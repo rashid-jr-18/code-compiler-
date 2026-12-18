@@ -139,17 +139,9 @@ export default function DataScienceNotebook({
               <BarChart2 size={20} />
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                  Data Science & ML Notebook
-                </h1>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  Python 3.11 • numpy • pandas • matplotlib • seaborn • sklearn
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Run interactive Python cells with inline chart rendering via <code className="text-emerald-600 dark:text-emerald-400">plt.show()</code>
-              </p>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                Data Science &amp; ML Notebook
+              </h1>
             </div>
           </div>
 

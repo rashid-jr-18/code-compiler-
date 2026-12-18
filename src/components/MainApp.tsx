@@ -20,6 +20,9 @@ import LearnerContainerView from '@/components/LearnerContainerView';
 import AdminPage from '@/components/AdminPage';
 import DevRoleSwitcher from '@/components/DevRoleSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useTheme } from '@/components/ThemeProvider';
+import EditorSettingsModal from '@/components/EditorSettingsModal';
+import { useEditorPreferences } from '@/hooks/useEditorPreferences';
 import StreakWidget from '@/components/StreakWidget';
 import CourseCommunity from '@/components/CourseCommunity';
 import LearnerProfileDrawer from '@/components/LearnerProfileDrawer';
@@ -52,6 +55,9 @@ export default function MainApp() {
   const [communityQuestionId, setCommunityQuestionId] = useState<string | undefined>(undefined);
   const [communityQuestionTitle, setCommunityQuestionTitle] = useState<string | undefined>(undefined);
   const [selectedProfileUserId, setSelectedProfileUserId] = useState<string | null>(null);
+  const [isEditorSettingsOpen, setIsEditorSettingsOpen] = useState(false);
+  const { setTheme, resolvedTheme } = useTheme();
+  const { preferences, updatePreference } = useEditorPreferences();
   
   const [activeCourse, setActiveCourse] = useState<Course>({
     id: 'crs_cs101',
@@ -310,6 +316,15 @@ export default function MainApp() {
             userRole={isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'}
             onOpenProfile={() => setSelectedProfileUserId(userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'))}
           />
+
+          <button
+            type="button"
+            onClick={() => setIsEditorSettingsOpen(true)}
+            title="Editor Settings"
+            className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0 cursor-pointer"
+          >
+            <Settings size={15} />
+          </button>
 
           <ThemeToggle />
           
@@ -647,6 +662,14 @@ export default function MainApp() {
                   userRole={isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'}
                   onOpenProfile={() => setSelectedProfileUserId(userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'))}
                 />
+                <button
+                  type="button"
+                  onClick={() => setIsEditorSettingsOpen(true)}
+                  title="Editor Settings"
+                  className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0 cursor-pointer"
+                >
+                  <Settings size={15} />
+                </button>
                 <ThemeToggle />
                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${isFacultyOrAdmin ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800' : 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800'}`}>
                   {isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'}
@@ -672,6 +695,14 @@ export default function MainApp() {
         isOpen={Boolean(selectedProfileUserId)}
         onClose={() => setSelectedProfileUserId(null)}
         onSelectQuestion={handleSelectQuestionById}
+      />
+      <EditorSettingsModal
+        isOpen={isEditorSettingsOpen}
+        onClose={() => setIsEditorSettingsOpen(false)}
+        preferences={preferences}
+        onUpdate={updatePreference}
+        resolvedTheme={resolvedTheme}
+        setSystemTheme={setTheme}
       />
       <Toaster 
         position="bottom-right" 

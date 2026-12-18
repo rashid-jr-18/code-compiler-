@@ -21,6 +21,7 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
 };
 
 const STORAGE_KEY = 'edutech_editor_preferences_v1';
+const PREFS_UPDATED_EVENT = 'edutech-editor-prefs-updated';
 
 export function useEditorPreferences() {
   const [preferences, setPreferences] = useState<EditorPreferences>(DEFAULT_EDITOR_PREFERENCES);
@@ -38,16 +39,30 @@ export function useEditorPreferences() {
     } finally {
       setIsLoaded(true);
     }
+
+    const handleSync = (ev: Event) => {
+      const customEv = ev as CustomEvent<EditorPreferences>;
+      if (customEv.detail) {
+        setPreferences(customEv.detail);
+      }
+    };
+    window.addEventListener(PREFS_UPDATED_EVENT, handleSync);
+    return () => window.removeEventListener(PREFS_UPDATED_EVENT, handleSync);
   }, []);
+
+  const persistAndBroadcast = (next: EditorPreferences) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent(PREFS_UPDATED_EVENT, { detail: next }));
+    } catch (e) {
+      console.warn('[useEditorPreferences] Failed to save preferences:', e);
+    }
+  };
 
   const updatePreference = <K extends keyof EditorPreferences>(key: K, value: EditorPreferences[K]) => {
     setPreferences(prev => {
       const next = { ...prev, [key]: value };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch (e) {
-        console.warn('[useEditorPreferences] Failed to save preferences:', e);
-      }
+      persistAndBroadcast(next);
       return next;
     });
   };
@@ -55,11 +70,7 @@ export function useEditorPreferences() {
   const updateAll = (next: Partial<EditorPreferences>) => {
     setPreferences(prev => {
       const updated = { ...prev, ...next };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch (e) {
-        console.warn('[useEditorPreferences] Failed to save preferences:', e);
-      }
+      persistAndBroadcast(updated);
       return updated;
     });
   };
