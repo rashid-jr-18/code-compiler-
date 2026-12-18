@@ -284,6 +284,7 @@ export default function DataScienceNotebook({
                     fontSize: 13,
                     lineNumbers: 'on',
                     automaticLayout: true,
+                    bracketPairColorization: { enabled: false },
                     padding: { top: 10, bottom: 10 },
                   }}
                 />

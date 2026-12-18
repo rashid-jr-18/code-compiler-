@@ -265,6 +265,7 @@ export default function CodeCompiler() {
                       roundedSelection: false,
                       scrollBeyondLastLine: false,
                       automaticLayout: true,
+                      bracketPairColorization: { enabled: false },
                       fontFamily: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
                     }}
                   />
@@ -415,7 +416,9 @@ export default function CodeCompiler() {
                             (compileOutput || stderr) ? (
                               (() => {
                                 const errBody = compileOutput || stderr;
-                                const isCompile = Boolean(compileOutput);
+                                const isCompile =
+                                  Boolean(compileOutput) ||
+                                  /error:\s*compilation failed|cannot find symbol|error:\s*[';)\]}a-z0-9]+ expected|collect2: error:|error\[E\d+\]|undefined reference to/i.test(errBody);
                                 const isTimeout = /time limit exceeded|timed out/i.test(errBody);
                                 const isSyntax = !isCompile && /syntaxerror|indentationerror|taberror|parse error|syntax error|unexpected token|unexpected end/i.test(errBody);
                                 const badgeLabel = isCompile

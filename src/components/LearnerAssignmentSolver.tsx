@@ -1121,6 +1121,7 @@ SELECT * FROM table_name;
                     suggestOnTriggerCharacters: !preferences.disableAutocomplete,
                     lineNumbers: 'on',
                     automaticLayout: true,
+                    bracketPairColorization: { enabled: false },
                     fontFamily: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
                   }}
                 />
@@ -1152,6 +1153,7 @@ SELECT * FROM table_name;
                 suggestOnTriggerCharacters: !preferences.disableAutocomplete,
                 lineNumbers: 'on',
                 automaticLayout: true,
+                bracketPairColorization: { enabled: false },
                 fontFamily: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
               }}
             />

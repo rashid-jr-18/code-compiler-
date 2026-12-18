@@ -704,6 +704,7 @@ int main() {
             roundedSelection: false,
             scrollBeyondLastLine: false,
             automaticLayout: true,
+            bracketPairColorization: { enabled: false },
             fontFamily: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
           }}
         />
