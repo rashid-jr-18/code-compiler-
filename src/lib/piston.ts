@@ -9,6 +9,32 @@ import {
 
 export const PISTON_DEFAULT_URL = process.env.PISTON_API_URL || 'http://localhost:2000/api/v2';
 
+/**
+ * Ensures Erlang code written with -export([start/0]) or main/0 works under Piston's escript runner
+ * (which invokes Module:main/1). Preserves original line numbers.
+ */
+export function prepareErlangSource(sourceCode: string): string {
+  const hasMain1 = /\bmain\s*\(\s*[^)\s][^)]*\)\s*->/.test(sourceCode);
+  if (hasMain1) return sourceCode;
+
+  const hasStart0 = /\bstart\s*\(\s*\)\s*->/.test(sourceCode);
+  const hasMain0 = /\bmain\s*\(\s*\)\s*->/.test(sourceCode);
+  const entryTarget = hasStart0 ? 'start()' : hasMain0 ? 'main()' : null;
+  if (!entryTarget) return sourceCode;
+
+  const hasExportMain1 = /-export\s*\(\s*\[[^\]]*\bmain\/1\b[^\]]*\]\s*\)\./.test(sourceCode);
+  let patched = sourceCode;
+  if (!hasExportMain1) {
+    if (/(-module\s*\([^)]+\)\s*\.)/.test(patched)) {
+      patched = patched.replace(/(-module\s*\([^)]+\)\s*\.)/, '$1 -export([main/1]).');
+    } else {
+      patched = `-export([main/1]). ${patched}`;
+    }
+  }
+
+  return `${patched.trimEnd()}\nmain(_) -> ${entryTarget}.\n`;
+}
+
 // Map numeric language IDs or names to Piston language identifiers
 export const LANGUAGE_ID_TO_PISTON: Record<number, { language: string; version: string; extension: string }> = {
   // Python
@@ -156,13 +182,14 @@ export async function executeWithPiston(
   const apiUrl = customApiUrl || PISTON_DEFAULT_URL;
 
   try {
+    const effectiveCode = langInfo.language === 'erlang' ? prepareErlangSource(sourceCode) : sourceCode;
     const pistonPayload: PistonExecuteRequest = {
       language: langInfo.language,
       version: '*', // Using '*' allows Piston to auto-match whatever installed version exists in the container
       files: [
         {
           name: `Main.${langInfo.extension}`,
-          content: sourceCode
+          content: effectiveCode
         }
       ],
       stdin: stdin || '',

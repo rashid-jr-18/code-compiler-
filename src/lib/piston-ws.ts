@@ -1,7 +1,7 @@
 import net from 'net';
 import tls from 'tls';
 import crypto from 'crypto';
-import { PISTON_DEFAULT_URL, resolveLanguage } from '@/lib/piston';
+import { PISTON_DEFAULT_URL, prepareErlangSource, resolveLanguage } from '@/lib/piston';
 import type { PistonFile } from '@/types';
 
 export interface InteractiveChunk {
@@ -206,6 +206,10 @@ export function prepareInteractiveFiles(
         ? sourceCode.replace(mainPattern, '$1 setbuf(stdout, 0); ')
         : sourceCode;
     return [{ name: `Main.${extension}`, content: patched }];
+  }
+
+  if (language === 'erlang') {
+    return [{ name: `Main.${extension}`, content: prepareErlangSource(sourceCode) }];
   }
 
   return [{ name: `Main.${extension}`, content: sourceCode }];

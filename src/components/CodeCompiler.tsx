@@ -272,6 +272,9 @@ export default function CodeCompiler() {
             setActiveTab('stderr');
             toast.error('Execution timed out');
           } else if (exitCode !== 0) {
+            if (!collectedStderr && collectedStdout) {
+              setStderr(collectedStdout);
+            }
             setActiveTab('stderr');
             toast.error('Execution error');
           } else {

@@ -381,9 +381,9 @@ Main.run()
     mime: 'text/x-erlang',
     extension: 'erl',
     defaultCode: `-module(main).
--export([start/0]).
+-export([main/1]).
 
-start() ->
+main(_Args) ->
     % Write your solution here
     ok.
 `
