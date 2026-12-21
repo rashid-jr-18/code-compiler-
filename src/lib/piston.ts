@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { EXECUTION_LANGUAGES, getExecutionConfig } from '@/lib/execution-languages';
+import { getExecutionConfig } from '@/lib/execution-languages';
 import { executionQueue, ExecutionPriority } from '@/lib/execution-queue';
 import {
   PistonExecuteRequest,
@@ -165,7 +165,8 @@ export async function executeWithPiston(
           content: sourceCode
         }
       ],
-      stdin: stdin || ''
+      stdin: stdin || '',
+      run_timeout: 5000
     };
 
     const { data, executionTime } = await executionQueue.enqueue(priority, async () => {
@@ -226,10 +227,11 @@ export async function executeWithPiston(
       memory: 0,
       pistonResponse: data
     };
-  } catch (error: any) {
-    const errorMsg = error?.code === 'ECONNREFUSED'
+  } catch (error: unknown) {
+    const errObj = error as { code?: string; message?: string; response?: { data?: { message?: string } } };
+    const errorMsg = errObj?.code === 'ECONNREFUSED'
       ? `Piston engine is not reachable at ${apiUrl}. Please ensure the Piston container is running (sudo docker compose up -d).`
-      : (error?.response?.data?.message || error?.message || 'Piston execution failed');
+      : (errObj?.response?.data?.message || errObj?.message || 'Piston execution failed');
 
     console.error(`[Piston] Execution error:`, errorMsg);
     return {
