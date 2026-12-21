@@ -34,7 +34,8 @@ import {
   ChevronUp,
   Trash2,
   LogOut,
-  Layers
+  Layers,
+  Monitor
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useEditorPreferences, getEffectiveEditorTheme } from '@/hooks/useEditorPreferences';
@@ -555,7 +556,10 @@ SELECT * FROM table_name;
   // Proctoring & Kiosk Security Logic
   const proctoringConfig = assignment.proctoringConfig;
   const isSecurityEnabled = Boolean(
-    proctoringConfig && (proctoringConfig.enableCamera || proctoringConfig.enableKiosk)
+    proctoringConfig &&
+      (proctoringConfig.enableCamera ||
+        proctoringConfig.enableKiosk ||
+        proctoringConfig.requireScreenShare)
   );
   const [isPreCheckDone, setIsPreCheckDone] = useState(!isSecurityEnabled);
 
@@ -625,9 +629,9 @@ SELECT * FROM table_name;
     learnerId,
     webcamStream: stream,
     screenStream,
-    enabled: isPreCheckDone && Boolean(proctoringConfig?.enableCamera || proctoringConfig?.enableKiosk),
+    enabled: isPreCheckDone && isSecurityEnabled,
     onScreenShareStopped: () => {
-      if (isPreCheckDone && !submissionFeedback) {
+      if (isPreCheckDone && !submissionFeedback && proctoringConfig?.requireScreenShare) {
         handleViolation('TAB_SWITCH', 'CRITICAL', 'Screen sharing was stopped during the exam.');
       }
     },
@@ -1449,6 +1453,11 @@ SELECT * FROM table_name;
               {proctoringConfig?.enableCamera && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                   <Camera size={12} /> Camera Live
+                </span>
+              )}
+              {proctoringConfig?.requireScreenShare && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                  <Monitor size={12} /> Screen Shared
                 </span>
               )}
               <span

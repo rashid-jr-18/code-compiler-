@@ -98,7 +98,7 @@ export default function ProctoringPreCheckModal({
     }
   };
 
-  const requiresScreenShare = Boolean(config.enableKiosk || config.enableCamera);
+  const requiresScreenShare = Boolean(config.requireScreenShare);
   const isScreenReady = Boolean(screenStream && screenStream.getVideoTracks().some((t) => t.readyState === 'live'));
 
   const isReadyToStart =
@@ -133,43 +133,45 @@ export default function ProctoringPreCheckModal({
 
           <div className="p-4 sm:p-5 space-y-3 sm:space-y-4 overflow-y-auto flex-1 min-h-0">
             {/* Exam Security Policies Explained */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              {config.enableKiosk && (
-                <div className="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/50 dark:bg-indigo-950/30 flex items-start gap-2.5">
-                  <Lock className="w-4 h-4 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
-                  <div>
-                    <h4 className="font-semibold text-slate-900 dark:text-slate-100">Kiosk Mode Enforced</h4>
-                    <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-                      Runs in full screen. Tab switches, minimizing windows, and copy-pasting are strictly recorded.
-                    </p>
+            {(config.enableKiosk || config.enableCamera || Boolean(durationMinutes && durationMinutes > 0)) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {config.enableKiosk && (
+                  <div className="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/50 dark:bg-indigo-950/30 flex items-start gap-2.5">
+                    <Lock className="w-4 h-4 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
+                    <div>
+                      <h4 className="font-semibold text-slate-900 dark:text-slate-100">Kiosk Mode Enforced</h4>
+                      <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                        Runs in full screen. Tab switches, minimizing windows, and copy-pasting are strictly recorded.
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {config.enableCamera && (
-                <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/30 flex items-start gap-2.5">
-                  <Camera className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-                  <div>
-                    <h4 className="font-semibold text-slate-900 dark:text-slate-100">Camera Proctoring</h4>
-                    <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-                      Periodic verification snapshots are captured automatically. Audio is NOT recorded.
-                    </p>
+                {config.enableCamera && (
+                  <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/30 flex items-start gap-2.5">
+                    <Camera className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+                    <div>
+                      <h4 className="font-semibold text-slate-900 dark:text-slate-100">Camera Proctoring</h4>
+                      <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                        Periodic verification snapshots are captured automatically. Audio is NOT recorded.
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {durationMinutes && durationMinutes > 0 && (
-                <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/30 flex items-start gap-2.5">
-                  <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-                  <div>
-                    <h4 className="font-semibold text-slate-900 dark:text-slate-100">Timed Exam: {durationMinutes} Minutes</h4>
-                    <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-                      Countdown timer begins as soon as you start. Auto-submits when time expires.
-                    </p>
+                {durationMinutes && durationMinutes > 0 && (
+                  <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/30 flex items-start gap-2.5">
+                    <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                    <div>
+                      <h4 className="font-semibold text-slate-900 dark:text-slate-100">Timed Exam: {durationMinutes} Minutes</h4>
+                      <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                        Countdown timer begins as soon as you start. Auto-submits when time expires.
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
             {/* Violation Policy Info */}
             <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
@@ -267,7 +269,7 @@ export default function ProctoringPreCheckModal({
               </div>
             )}
 
-            {/* Screen Share Section (Mandatory when proctoring is enabled) */}
+            {/* Screen Share Section (Only when Mandatory Screen Share is enabled) */}
             {requiresScreenShare && (
               <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -292,7 +294,7 @@ export default function ProctoringPreCheckModal({
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  All learners must share their <strong>Entire Screen</strong> before entering Kiosk Mode. You cannot start the exam if cancelled.
+                  All learners must share their <strong>Entire Screen</strong> before {config.enableKiosk ? 'entering Kiosk Mode' : 'starting the exam'}. You cannot start the exam if cancelled.
                 </p>
                 {screenError && (
                   <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
@@ -311,10 +313,22 @@ export default function ProctoringPreCheckModal({
                   onChange={e => setConsentGiven(e.target.checked)}
                   className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-4 w-4 cursor-pointer"
                 />
-                <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  I acknowledge and consent to the automated exam proctoring conditions, including fullscreen lockdown,
-                  tab activity tracking, and periodic camera verification snapshots.
-                </span>
+                {(() => {
+                  const activeConditions = [
+                    config.enableKiosk ? 'fullscreen lockdown and tab activity tracking' : null,
+                    config.enableCamera ? 'periodic camera verification snapshots' : null,
+                    requiresScreenShare ? 'mandatory entire screen sharing' : null,
+                  ].filter(Boolean) as string[];
+                  const summary =
+                    activeConditions.length > 1
+                      ? `${activeConditions.slice(0, -1).join(', ')}, and ${activeConditions[activeConditions.length - 1]}`
+                      : activeConditions[0] || 'exam proctoring policies';
+                  return (
+                    <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                      I acknowledge and consent to the automated exam proctoring conditions, including {summary}.
+                    </span>
+                  );
+                })()}
               </label>
             </div>
           </div>

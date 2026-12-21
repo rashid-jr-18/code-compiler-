@@ -268,6 +268,7 @@ export interface InstitutionPolicy {
 export interface ProctoringConfig {
   enableCamera: boolean;
   enableKiosk: boolean;
+  requireScreenShare?: boolean;
   enableAttentionMonitoring?: boolean;
   violationLimit: number;
   actionOnLimit: 'AUTO_SUBMIT' | 'FLAG_REVIEW' | 'WARN_ONLY';

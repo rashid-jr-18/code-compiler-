@@ -83,6 +83,7 @@ export default function SetAssignment({
   // Proctoring & Exam Security State
   const [enableCamera, setEnableCamera] = useState(false);
   const [enableKiosk, setEnableKiosk] = useState(false);
+  const [requireScreenShare, setRequireScreenShare] = useState(false);
   const [violationLimit, setViolationLimit] = useState(policy.minViolationLimit || 3);
   const [actionOnLimit, setActionOnLimit] = useState<'AUTO_SUBMIT' | 'FLAG_REVIEW' | 'WARN_ONLY'>('FLAG_REVIEW');
   const [snapshotInterval, setSnapshotInterval] = useState(30);
@@ -220,6 +221,7 @@ export default function SetAssignment({
           proctoringConfig: {
             enableCamera: policy.allowCameraProctoring ? enableCamera : false,
             enableKiosk: policy.allowKioskMode ? enableKiosk : false,
+            requireScreenShare,
             violationLimit: Math.max(policy.minViolationLimit || 1, violationLimit),
             actionOnLimit: (actionOnLimit === 'AUTO_SUBMIT' && !policy.allowAutoSubmit) ? 'FLAG_REVIEW' : actionOnLimit,
             snapshotIntervalSeconds: snapshotInterval,
@@ -540,8 +542,33 @@ export default function SetAssignment({
                 </div>
               </div>
 
-              {/* Settings for Violations when Camera or Kiosk is active */}
-              {(enableCamera || enableKiosk) && (
+              {/* Option 3: Mandatory Entire Screen Share */}
+              <div className={`p-3 rounded-xl border transition-all ${
+                requireScreenShare
+                  ? 'bg-purple-50/50 dark:bg-purple-950/20 border-purple-200 dark:border-purple-800'
+                  : 'bg-white dark:bg-slate-800/40 border-slate-200 dark:border-slate-700'
+              }`}>
+                <label className="flex items-start justify-between gap-3 cursor-pointer">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <Monitor size={14} className="text-purple-600 dark:text-purple-400" />
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">Entire Screen Share (Mandatory)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Require learners to share their entire screen before starting and record screen activity during the exam.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={requireScreenShare}
+                    onChange={e => setRequireScreenShare(e.target.checked)}
+                    className="w-4 h-4 rounded accent-purple-600 cursor-pointer mt-0.5"
+                  />
+                </label>
+              </div>
+
+              {/* Settings for Violations when Camera, Kiosk, or Screen Share is active */}
+              {(enableCamera || enableKiosk || requireScreenShare) && (
                 <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
