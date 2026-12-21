@@ -260,15 +260,15 @@ export default function ContainerManager({
   );
 
   return (
-    <div className="space-y-4 sm:space-y-5 w-full max-w-7xl mx-auto">
+    <div className="space-y-4 sm:space-y-5 w-full">
       {/* Child Assessments List */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-0.5">
-          <h3 className="text-xs sm:text-sm xl:text-base font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-            <FileCode className="text-blue-600 dark:text-blue-400 w-[15px] h-[15px] xl:w-[17px] xl:h-[17px]" />
+          <h3 className="text-xs sm:text-sm lg:text-base font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+            <FileCode className="text-blue-600 dark:text-blue-400 w-[15px] h-[15px] lg:w-[17px] lg:h-[17px]" />
             Existing Assessments ({childAssessments.length})
           </h3>
-          <span className="text-[11px] sm:text-xs xl:text-sm text-slate-500">
+          <span className="text-[11px] sm:text-xs lg:text-sm text-slate-600 dark:text-slate-400">
             Each assessment has its own questions, submissions, and export.
           </span>
         </div>

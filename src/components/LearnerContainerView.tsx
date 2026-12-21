@@ -59,15 +59,15 @@ export default function LearnerContainerView({
   }, [container.id, course.id, learnerId]);
 
   return (
-    <div className="space-y-4 sm:space-y-6 w-full max-w-7xl mx-auto">
+    <div className="space-y-4 sm:space-y-6 w-full">
       {/* Container Header */}
       <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+            <span className="px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
               Module Content
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
+            <span className="text-xs lg:text-sm text-slate-700 dark:text-slate-300 font-medium truncate max-w-[260px] lg:max-w-md">
               {course.title}
             </span>
           </div>

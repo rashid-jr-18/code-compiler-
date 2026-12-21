@@ -268,17 +268,17 @@ export default function SetAssignment({
       className="w-full space-y-6"
     >
       {/* Top Header Bar */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4">
+      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] xl:text-xs font-bold uppercase tracking-wider bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] lg:text-xs font-bold uppercase tracking-wider bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
               Assessment Setup
             </span>
-            <span className="text-xs xl:text-sm text-slate-500 dark:text-slate-400 truncate max-w-[260px] xl:max-w-md">
+            <span className="text-xs lg:text-sm text-slate-700 dark:text-slate-300 font-semibold truncate max-w-[260px] lg:max-w-md">
               {course.title}
             </span>
           </div>
-          <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 tracking-tight">
+          <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 tracking-tight">
             <PlusCircle className="text-blue-600 dark:text-blue-400 shrink-0" size={20} />
             <span className="truncate">Set Course Assessment</span>
           </h2>
@@ -286,47 +286,47 @@ export default function SetAssignment({
       </div>
 
       {/* 2-Column Split Workspace */}
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start w-full">
-        {/* Left Column: Assessment Meta + Selected Questions Live Cart (Sticky) */}
-        <div className="xl:col-span-5 space-y-4 xl:sticky xl:top-4">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start w-full">
+        {/* Left Column: Assessment Meta + Selected Questions Live Cart (Sticky on Desktop) */}
+        <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-4">
           {/* Assessment Meta Card */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
-            <h3 className="text-xs xl:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <BookOpen size={14} className="text-blue-500" />
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm space-y-3">
+            <h3 className="text-xs lg:text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <BookOpen size={14} className="text-blue-600 dark:text-blue-400" />
               <span>1. Assessment Information</span>
             </h3>
 
             <div className="space-y-3">
               <div>
-                <label className="text-xs xl:text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Assessment Title <span className="text-rose-500">*</span>
+                <label className="text-xs lg:text-sm font-semibold text-slate-800 dark:text-slate-200 block mb-1">
+                  Assessment Title <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
                   value={title}
                   onChange={e => setTitle(e.target.value)}
                   placeholder="e.g., Midterm Coding Assessment - Algorithms & SQL"
-                  className="w-full px-3 py-2 text-xs xl:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-xs lg:text-sm bg-white dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-2xs"
                   required
                 />
               </div>
 
               <div>
-                <label className="text-xs xl:text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1 flex items-center gap-1.5">
-                  <Calendar size={13} className="text-slate-400" />
-                  <span>Due Date</span> <span className="text-rose-500">*</span>
+                <label className="text-xs lg:text-sm font-semibold text-slate-800 dark:text-slate-200 block mb-1 flex items-center gap-1.5">
+                  <Calendar size={13} className="text-slate-600 dark:text-slate-400" />
+                  <span>Due Date</span> <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="date"
                   value={dueDate}
                   onChange={e => setDueDate(e.target.value)}
-                  className="w-full px-3 py-1.5 xl:py-2 text-xs xl:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-1.5 lg:py-2 text-xs lg:text-sm bg-white dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-2xs"
                   required
                 />
               </div>
 
               <div>
-                <label className="text-xs xl:text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                <label className="text-xs lg:text-sm font-semibold text-slate-800 dark:text-slate-200 block mb-1">
                   Instructions for Students
                 </label>
                 <textarea
@@ -334,7 +334,7 @@ export default function SetAssignment({
                   onChange={e => setInstructions(e.target.value)}
                   rows={2}
                   placeholder="Instructions, allowed languages, complexity bounds..."
-                  className="w-full px-3 py-2 text-xs xl:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                  className="w-full px-3 py-2 text-xs lg:text-sm bg-white dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none shadow-2xs"
                 />
               </div>
 
@@ -381,13 +381,13 @@ export default function SetAssignment({
           </div>
 
           {/* Exam Security & Proctoring Card */}
-          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3.5">
-            <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="text-xs lg:text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <ShieldAlert size={14} className="text-purple-600 dark:text-purple-400" />
                 <span>2. Exam Security & Proctoring</span>
               </h3>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
                 Institutional Policy Active
               </span>
             </div>
@@ -596,13 +596,13 @@ export default function SetAssignment({
           </div>
 
           {/* Selected Questions Live Cart Card */}
-          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <Award size={14} className="text-emerald-500" />
+              <h3 className="text-xs lg:text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <Award size={14} className="text-emerald-600 dark:text-emerald-400" />
                 <span>3. Selected Problems ({selectedQuestions.length})</span>
               </h3>
-              <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">
+              <span className="text-xs lg:text-sm font-mono font-bold text-blue-700 dark:text-blue-400">
                 {totalPoints} Total Pts
               </span>
             </div>
@@ -778,20 +778,20 @@ export default function SetAssignment({
         </div>
 
         {/* Right Column: Problem Library Browser */}
-        <div className="xl:col-span-7 space-y-4">
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3.5">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm space-y-3.5">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base xl:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h3 className="text-base lg:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <BookOpen size={17} className="text-blue-600 dark:text-blue-400" />
                   <span>Problem Library</span>
                 </h3>
-                <p className="text-xs xl:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs lg:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
                   Select questions from the course library to include in this assessment
                 </p>
               </div>
 
-              <span className="text-xs xl:text-sm font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+              <span className="text-xs lg:text-sm font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800 shrink-0">
                 {selectedQuestions.length} selected
               </span>
             </div>
@@ -843,7 +843,7 @@ export default function SetAssignment({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search problem title or tag..."
-                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full pl-8 pr-7 py-1.5 text-xs lg:text-sm bg-white dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 {searchQuery && (
                   <button
@@ -861,7 +861,7 @@ export default function SetAssignment({
                 <select
                   value={selectedCategory}
                   onChange={e => setSelectedCategory(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full px-2.5 py-1.5 text-xs lg:text-sm bg-white dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="ALL">All Categories</option>
                   {categories.map(cat => (
@@ -875,7 +875,7 @@ export default function SetAssignment({
                 <select
                   value={selectedDifficulty}
                   onChange={e => setSelectedDifficulty(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full px-2.5 py-1.5 text-xs lg:text-sm bg-white dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="ALL">All Difficulties</option>
                   <option value="Easy">Easy</option>
@@ -904,13 +904,13 @@ export default function SetAssignment({
                 ))}
               </div>
 
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
                 {filteredQuestions.length} problems found
               </span>
             </div>
 
-            {/* Problem Library List with internal scroll (Never scroll whole page!) */}
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[calc(100vh-320px)] overflow-y-auto pr-1 rounded-xl border border-slate-200 dark:border-slate-800">
+            {/* Problem Library List with internal scroll */}
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 min-h-[320px] max-h-[60vh] lg:max-h-[calc(100vh-250px)] overflow-y-auto pr-1 rounded-xl border border-slate-300 dark:border-slate-800">
               {filteredQuestions.length === 0 ? (
                 <div className="p-8 text-center text-xs text-slate-400 space-y-2">
                   <p>No questions matching your filters.</p>
@@ -962,9 +962,9 @@ export default function SetAssignment({
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-600 dark:text-slate-400">
                             <span>{q.category}</span>
-                            <span>•</span>
+                            <span className="text-slate-400">•</span>
                             <span>{q.testCases?.length || 0} test cases</span>
                           </div>
                         </div>

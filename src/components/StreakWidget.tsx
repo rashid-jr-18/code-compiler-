@@ -77,11 +77,11 @@ export default function StreakWidget({ userId = 'usr_faculty', userRole = 'FACUL
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="h-8 xl:h-9 flex items-center gap-1.5 px-2.5 xl:px-3 rounded-full text-xs xl:text-sm font-semibold bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-red-500/15 text-amber-600 dark:text-amber-400 border border-amber-300/60 dark:border-amber-700/50 hover:from-amber-500/25 hover:to-orange-500/25 transition-all shadow-2xs cursor-pointer group"
+        className="h-8 lg:h-9 flex items-center gap-1.5 px-2.5 lg:px-3 rounded-full text-xs lg:text-sm font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-400 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all shadow-2xs cursor-pointer group"
         title="View your Coding Streak & Activity"
       >
         <span className="relative flex items-center justify-center">
-          <Flame size={14} className="text-amber-500 animate-pulse group-hover:scale-110 transition-transform" />
+          <Flame size={14} className="text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform" />
         </span>
         <span className="font-mono font-bold tracking-tight">
           {currentStreakCount} {currentStreakCount === 1 ? 'Day' : 'Days'}

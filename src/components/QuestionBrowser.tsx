@@ -162,14 +162,14 @@ export default function QuestionBrowser({
               placeholder="Search problems..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition text-sm"
+              className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition text-sm"
             />
           </div>
           
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+            className="px-3.5 py-2 bg-white dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
           >
             {categories.map(category => (
               <option key={category} value={category} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">{category}</option>
@@ -179,7 +179,7 @@ export default function QuestionBrowser({
           <select
             value={selectedDifficulty}
             onChange={(e) => setSelectedDifficulty(e.target.value)}
-            className="px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+            className="px-3.5 py-2 bg-white dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
           >
             {difficulties.map(difficulty => (
               <option key={difficulty} value={difficulty} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">{difficulty}</option>
@@ -191,7 +191,7 @@ export default function QuestionBrowser({
       {/* LeetCode-style Problem Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
         {/* Table Column Headers */}
-        <div className="grid grid-cols-12 gap-3 px-4 xl:px-5 py-2.5 xl:py-3 text-xs xl:text-sm font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-300 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90">
+        <div className="grid grid-cols-12 gap-3 px-4 lg:px-5 py-2.5 lg:py-3 text-xs lg:text-sm font-bold text-slate-700 dark:text-slate-300 border-b border-slate-300 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/90">
           <div className="col-span-1 text-center">Status</div>
           <div className="col-span-6 sm:col-span-5">Title</div>
           <div className="hidden sm:block sm:col-span-2">Category</div>
@@ -201,7 +201,7 @@ export default function QuestionBrowser({
         </div>
 
         {/* Problem Rows */}
-        <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+        <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
           {filteredQuestions.map((question, index) => {
             const isSolved = submissions?.some(s => s.questionId === question.id && s.overallStatus === 'Accepted');
             const totalPoints = (question.testCases || []).reduce((sum, tc) => sum + (Number(tc.points) || 0), 0);
@@ -211,46 +211,46 @@ export default function QuestionBrowser({
               <div
                 key={question.id}
                 onClick={() => onSelectQuestion(question)}
-                className={`grid grid-cols-12 gap-3 px-4 xl:px-5 py-2.5 xl:py-3 items-center text-sm xl:text-[15px] transition-colors cursor-pointer ${
-                  isEven ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/35'
-                } hover:bg-blue-50/70 dark:hover:bg-slate-800/70`}
+                className={`grid grid-cols-12 gap-3 px-4 lg:px-5 py-2.5 lg:py-3 items-center text-sm lg:text-[15px] transition-colors cursor-pointer ${
+                  isEven ? 'bg-white dark:bg-slate-900' : 'bg-slate-50 dark:bg-slate-800/35'
+                } hover:bg-blue-50/80 dark:hover:bg-slate-800/70`}
               >
                 {/* Status */}
                 <div className="col-span-1 flex items-center justify-center">
                   {isSolved ? (
                     <span title="Solved">
-                      <Check className="text-emerald-500 stroke-[3]" size={16} />
+                      <Check className="text-emerald-600 dark:text-emerald-400 stroke-[3]" size={16} />
                     </span>
                   ) : (
-                    <span className="text-slate-300 dark:text-slate-600 text-xs font-bold">•</span>
+                    <span className="text-slate-400 dark:text-slate-600 text-xs font-bold">•</span>
                   )}
                 </div>
 
                 {/* Title */}
                 <div className="col-span-6 sm:col-span-5 flex items-center gap-2 truncate pr-2">
-                  <span className="font-medium text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate">
+                  <span className="font-semibold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate">
                     {index + 1}. {question.title}
                   </span>
                 </div>
 
                 {/* Category */}
-                <div className="hidden sm:flex sm:col-span-2 items-center text-xs xl:text-sm text-slate-500 dark:text-slate-400 truncate">
+                <div className="hidden sm:flex sm:col-span-2 items-center text-xs lg:text-sm text-slate-600 dark:text-slate-400 truncate">
                   <span className="truncate">{question.category}</span>
                 </div>
 
                 {/* Score / Tests */}
-                <div className="col-span-2 sm:col-span-2 text-right sm:text-left text-xs xl:text-sm text-slate-500 dark:text-slate-400 font-mono">
+                <div className="col-span-2 sm:col-span-2 text-right sm:text-left text-xs lg:text-sm text-slate-700 dark:text-slate-300 font-mono font-medium">
                   <span>{totalPoints > 0 ? `${totalPoints} pts` : `${question.testCases?.length || 0} tests`}</span>
                 </div>
 
                 {/* Difficulty (Pure LeetCode colored text) */}
-                <div className="col-span-2 sm:col-span-1 text-right sm:text-left text-xs xl:text-sm">
+                <div className="col-span-2 sm:col-span-1 text-right sm:text-left text-xs lg:text-sm">
                   {question.difficulty === 'Easy' ? (
-                    <span className="text-teal-600 dark:text-teal-400 font-semibold">Easy</span>
+                    <span className="text-emerald-700 dark:text-teal-400 font-semibold">Easy</span>
                   ) : question.difficulty === 'Hard' ? (
-                    <span className="text-rose-500 dark:text-rose-400 font-semibold">Hard</span>
+                    <span className="text-rose-600 dark:text-rose-400 font-semibold">Hard</span>
                   ) : (
-                    <span className="text-amber-500 dark:text-amber-400 font-semibold">Med.</span>
+                    <span className="text-amber-700 dark:text-amber-400 font-semibold">Med.</span>
                   )}
                 </div>
 
