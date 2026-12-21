@@ -509,7 +509,6 @@ export default function MainApp() {
         <ContainerManager
           container={currentContainer}
           course={activeCourse}
-          onOpenAssessment={asg => setSelectedAssignmentForSolver(asg)}
           onViewResults={asg => setSelectedAssignmentForResults(asg)}
           onSetAssignment={() => setCurrentView('set-assignment')}
           onContainerUpdated={() => {

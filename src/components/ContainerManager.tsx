@@ -29,7 +29,6 @@ import toast from 'react-hot-toast';
 interface ContainerManagerProps {
   container: AssessmentContainer;
   course: Course;
-  onOpenAssessment: (asg: Assignment) => void;
   onViewResults: (asg: Assignment) => void;
   onContainerUpdated?: () => void;
   onSetAssignment?: () => void;
@@ -38,7 +37,6 @@ interface ContainerManagerProps {
 export default function ContainerManager({
   container,
   course,
-  onOpenAssessment,
   onViewResults,
   onContainerUpdated,
   onSetAssignment
@@ -492,17 +490,6 @@ export default function ContainerManager({
                       >
                         <Download size={13} />
                         <span>Export CSV</span>
-                      </Button>
-
-                      <Button
-                        onClick={() => onOpenAssessment(asg)}
-                        variant="outline"
-                        size="sm"
-                        className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs px-2.5 sm:px-3 gap-1 font-medium"
-                        title="Preview solver workspace"
-                      >
-                        <Code2 size={13} />
-                        <span>Open</span>
                       </Button>
 
                       <Button
