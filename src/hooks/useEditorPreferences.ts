@@ -7,8 +7,6 @@ export interface EditorPreferences {
   fontSize: number;
   wordWrap: 'on' | 'off';
   disableAutocomplete: boolean;
-  preserveErrorLog: boolean;
-  avoidAutoScrolling: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
@@ -16,8 +14,6 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   fontSize: 14,
   wordWrap: 'on',
   disableAutocomplete: false,
-  preserveErrorLog: false,
-  avoidAutoScrolling: false,
 };
 
 const STORAGE_KEY = 'edutech_editor_preferences_v1';

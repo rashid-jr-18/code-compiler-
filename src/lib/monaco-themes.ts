@@ -20,6 +20,26 @@ export const EDITOR_THEMES: EditorThemeOption[] = [
 
 let themesRegistered = false;
 
+const DARK_BRACKET_COLORS: Record<string, string> = {
+  'editorBracketHighlight.foreground1': '#89ddff',
+  'editorBracketHighlight.foreground2': '#7aa2f7',
+  'editorBracketHighlight.foreground3': '#c0caf5',
+  'editorBracketHighlight.foreground4': '#2ac3de',
+  'editorBracketHighlight.foreground5': '#bb9af7',
+  'editorBracketHighlight.foreground6': '#89ddff',
+  'editorBracketHighlight.unexpectedBracket.foreground': '#f7768e',
+};
+
+const LIGHT_BRACKET_COLORS: Record<string, string> = {
+  'editorBracketHighlight.foreground1': '#0969da',
+  'editorBracketHighlight.foreground2': '#0550ae',
+  'editorBracketHighlight.foreground3': '#475569',
+  'editorBracketHighlight.foreground4': '#0284c7',
+  'editorBracketHighlight.foreground5': '#6366f1',
+  'editorBracketHighlight.foreground6': '#0969da',
+  'editorBracketHighlight.unexpectedBracket.foreground': '#cf222e',
+};
+
 export function registerMonacoThemes(monaco: Monaco) {
   if (themesRegistered || !monaco?.editor) return;
 
@@ -52,7 +72,8 @@ export function registerMonacoThemes(monaco: Monaco) {
       'editorLineNumber.foreground': '#414868',
       'editorLineNumber.activeForeground': '#7aa2f7',
       'editor.selectionBackground': '#283457',
-      'editor.inactiveSelectionBackground': '#1f2538'
+      'editor.inactiveSelectionBackground': '#1f2538',
+      ...DARK_BRACKET_COLORS,
     }
   });
 
@@ -77,7 +98,8 @@ export function registerMonacoThemes(monaco: Monaco) {
       'editorCursor.foreground': '#528bff',
       'editorLineNumber.foreground': '#4b5263',
       'editorLineNumber.activeForeground': '#abb2bf',
-      'editor.selectionBackground': '#3e4451'
+      'editor.selectionBackground': '#3e4451',
+      ...DARK_BRACKET_COLORS,
     }
   });
 
@@ -102,7 +124,8 @@ export function registerMonacoThemes(monaco: Monaco) {
       'editorCursor.foreground': '#f8f8f0',
       'editorLineNumber.foreground': '#90908a',
       'editorLineNumber.activeForeground': '#f8f8f2',
-      'editor.selectionBackground': '#49483e'
+      'editor.selectionBackground': '#49483e',
+      ...DARK_BRACKET_COLORS,
     }
   });
 
@@ -127,7 +150,8 @@ export function registerMonacoThemes(monaco: Monaco) {
       'editorCursor.foreground': '#58a6ff',
       'editorLineNumber.foreground': '#6e7681',
       'editorLineNumber.activeForeground': '#c9d1d9',
-      'editor.selectionBackground': '#264f78'
+      'editor.selectionBackground': '#264f78',
+      ...DARK_BRACKET_COLORS,
     }
   });
 
@@ -152,7 +176,8 @@ export function registerMonacoThemes(monaco: Monaco) {
       'editorCursor.foreground': '#0969da',
       'editorLineNumber.foreground': '#8c959f',
       'editorLineNumber.activeForeground': '#24292f',
-      'editor.selectionBackground': '#b6e3ff'
+      'editor.selectionBackground': '#b6e3ff',
+      ...LIGHT_BRACKET_COLORS,
     }
   });
 
