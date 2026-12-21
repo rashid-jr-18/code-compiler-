@@ -265,26 +265,31 @@ export default function MainApp() {
     setSelectedQuestion(null);
   };
 
+  const navTabBase =
+    'flex items-center gap-1.5 xl:gap-2 font-medium text-xs xl:text-sm px-3 xl:px-4 py-1.5 xl:py-2 rounded-lg transition-all whitespace-nowrap cursor-pointer';
+  const navTabIdle =
+    'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800';
+
   const renderNavigation = () => (
     <nav
       className="relative z-50 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 mb-3 sm:mb-4 rounded-xl shadow-xs"
     >
       {/* Tier 1: Brand Header & User Badges */}
-      <div className="px-3 sm:px-4 py-2 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="px-3 sm:px-4 xl:px-5 py-2 xl:py-2.5 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-2 xl:gap-2.5 min-w-0">
           <div className="cursor-pointer shrink-0" onClick={() => setCurrentView('course')}>
-            <Code2 className="text-blue-600 dark:text-blue-400" size={18} />
+            <Code2 className="text-blue-600 dark:text-blue-400 w-[18px] h-[18px] xl:w-5 xl:h-5" />
           </div>
           <div className="flex items-center gap-2 min-w-0">
             <span 
               onClick={() => setCurrentView('course')}
-              className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white cursor-pointer tracking-tight whitespace-nowrap"
+              className="text-xs sm:text-sm xl:text-base font-bold text-slate-900 dark:text-white cursor-pointer tracking-tight whitespace-nowrap"
             >
               EduTech Compiler
             </span>
             <span className="text-slate-300 dark:text-slate-700 shrink-0">•</span>
             <span
-              className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold truncate max-w-[240px]"
+              className="text-[11px] lg:text-xs xl:text-sm text-slate-600 dark:text-slate-300 font-semibold truncate max-w-[240px] lg:max-w-md xl:max-w-xl"
               title={activeCourse.title}
             >
               {activeCourse.title}
@@ -293,7 +298,7 @@ export default function MainApp() {
         </div>
 
         {/* User Badges */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
           <StreakWidget 
             userId={userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice')}
             userRole={isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'}
@@ -304,9 +309,9 @@ export default function MainApp() {
             type="button"
             onClick={() => setIsEditorSettingsOpen(true)}
             title="Editor Settings"
-            className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0 cursor-pointer"
+            className="h-8 w-8 xl:h-9 xl:w-9 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0 cursor-pointer"
           >
-            <Settings size={15} />
+            <Settings className="w-[15px] h-[15px] xl:w-4 xl:h-4" />
           </button>
 
           <ThemeToggle />
@@ -314,10 +319,10 @@ export default function MainApp() {
           <button
             type="button"
             onClick={() => setSelectedProfileUserId(userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'))}
-            className="h-8 px-2.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs tracking-wider"
+            className="h-8 xl:h-9 px-2.5 xl:px-3 rounded-md text-[10px] xl:text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs tracking-wider"
             title="Click to view Learner Profile & Coding Analytics"
           >
-            <div className="w-3.5 h-3.5 rounded-full bg-emerald-600 text-white font-black text-[8px] flex items-center justify-center">
+            <div className="w-3.5 h-3.5 xl:w-4 xl:h-4 rounded-full bg-emerald-600 text-white font-black text-[8px] xl:text-[9px] flex items-center justify-center">
               {isFacultyOrAdmin ? 'T' : 'A'}
             </div>
             <span>{currentRole.toUpperCase()}</span>
@@ -326,16 +331,16 @@ export default function MainApp() {
       </div>
 
       {/* Tier 2: Clean Navigation Tabs Bar */}
-      <div className="px-2 sm:px-3 py-1.5 bg-slate-50/70 dark:bg-slate-950/40 flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <div className="px-2 sm:px-3 xl:px-4 py-1.5 xl:py-2 bg-slate-50/70 dark:bg-slate-950/40 flex items-center gap-1 xl:gap-1.5 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setCurrentView('course')}
-          className={`flex items-center gap-1.5 font-medium text-xs px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+          className={`${navTabBase} ${
             currentView === 'course'
               ? 'bg-blue-600 text-white shadow-xs font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+              : navTabIdle
           }`}
         >
-          <Layers size={13} />
+          <Layers className="w-[13px] h-[13px] xl:w-[15px] xl:h-[15px]" />
           <span>Workspace</span>
         </button>
 
@@ -347,75 +352,75 @@ export default function MainApp() {
               setSelectedAssignmentForResults(null);
               setSelectedQuestion(null);
             }}
-            className={`flex items-center gap-1.5 font-medium text-xs px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+            className={`${navTabBase} ${
               currentView === 'set-assignment'
                 ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                : navTabIdle
             }`}
           >
-            <PlusCircle size={13} />
+            <PlusCircle className="w-[13px] h-[13px] xl:w-[15px] xl:h-[15px]" />
             <span>Set Assessment</span>
           </button>
         )}
 
         <button
           onClick={() => { setCurrentView('problems'); setSelectedQuestion(null); }}
-          className={`flex items-center gap-1.5 font-medium text-xs px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+          className={`${navTabBase} ${
             currentView === 'problems'
               ? 'bg-blue-600 text-white shadow-xs font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+              : navTabIdle
           }`}
         >
-          <BookOpen size={13} />
+          <BookOpen className="w-[13px] h-[13px] xl:w-[15px] xl:h-[15px]" />
           <span>Library</span>
         </button>
 
         <button
           onClick={() => setCurrentView('compiler')}
-          className={`flex items-center gap-1.5 font-medium text-xs px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+          className={`${navTabBase} ${
             currentView === 'compiler'
               ? 'bg-blue-600 text-white shadow-xs font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+              : navTabIdle
           }`}
         >
-          <Code2 size={13} />
+          <Code2 className="w-[13px] h-[13px] xl:w-[15px] xl:h-[15px]" />
           <span>Free Code</span>
         </button>
 
         <button
           onClick={() => setCurrentView('data-science')}
-          className={`flex items-center gap-1.5 font-medium text-xs px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+          className={`${navTabBase} ${
             currentView === 'data-science'
               ? 'bg-emerald-600 text-white shadow-xs font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+              : navTabIdle
           }`}
         >
-          <BarChart3 size={13} />
+          <BarChart3 className="w-[13px] h-[13px] xl:w-[15px] xl:h-[15px]" />
           <span>Data Science</span>
         </button>
         
         <button
           onClick={() => { setCurrentView('community'); setSelectedQuestion(null); }}
-          className={`flex items-center gap-1.5 font-medium text-xs px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+          className={`${navTabBase} ${
             currentView === 'community'
               ? 'bg-blue-600 text-white shadow-xs font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+              : navTabIdle
           }`}
         >
-          <MessageSquare size={13} />
+          <MessageSquare className="w-[13px] h-[13px] xl:w-[15px] xl:h-[15px]" />
           <span>Community</span>
         </button>
 
         {currentRole === 'admin' && (
           <button
             onClick={() => setCurrentView('admin')}
-            className={`flex items-center gap-1.5 font-medium text-xs px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+            className={`${navTabBase} ${
               currentView === 'admin'
                 ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                : navTabIdle
             }`}
           >
-            <Settings size={13} />
+            <Settings className="w-[13px] h-[13px] xl:w-[15px] xl:h-[15px]" />
             <span>Admin</span>
           </button>
         )}
@@ -629,14 +634,14 @@ export default function MainApp() {
 
     return (
       <div className={pageBgClass}>
-        <div className="relative z-10 mx-auto w-full px-3 sm:px-5 py-3">
+        <div className="relative z-10 mx-auto w-full px-3 sm:px-5 xl:px-7 py-3 xl:py-4">
           {isDirectLaunch ? (
-            <div className="relative z-50 flex items-center justify-between py-2 px-3 sm:px-4 mb-3 sm:mb-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
-              <div className="flex items-center gap-2">
-                <Code2 className="text-blue-600 dark:text-blue-400" size={20} />
-                <span className="font-bold text-sm text-slate-900 dark:text-white">EduTech Compiler</span>
+            <div className="relative z-50 flex items-center justify-between py-2 xl:py-2.5 px-3 sm:px-4 xl:px-5 mb-3 sm:mb-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
+              <div className="flex items-center gap-2 xl:gap-2.5">
+                <Code2 className="text-blue-600 dark:text-blue-400 w-5 h-5" />
+                <span className="font-bold text-sm xl:text-base text-slate-900 dark:text-white">EduTech Compiler</span>
                 <span className="text-slate-400 text-xs">•</span>
-                <span className="text-xs text-slate-500 font-medium">{activeCourse.title}</span>
+                <span className="text-xs xl:text-sm text-slate-500 font-medium">{activeCourse.title}</span>
               </div>
               <div className="flex items-center gap-2">
                 <StreakWidget 
@@ -648,12 +653,12 @@ export default function MainApp() {
                   type="button"
                   onClick={() => setIsEditorSettingsOpen(true)}
                   title="Editor Settings"
-                  className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0 cursor-pointer"
+                  className="h-8 w-8 xl:h-9 xl:w-9 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0 cursor-pointer"
                 >
-                  <Settings size={15} />
+                  <Settings className="w-[15px] h-[15px] xl:w-4 xl:h-4" />
                 </button>
                 <ThemeToggle />
-                <span className={`inline-flex items-center h-8 px-2.5 text-[11px] font-bold rounded-full border ${isFacultyOrAdmin ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800' : 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800'}`}>
+                <span className={`inline-flex items-center h-8 xl:h-9 px-2.5 xl:px-3 text-[11px] xl:text-xs font-bold rounded-full border ${isFacultyOrAdmin ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800' : 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800'}`}>
                   {isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'}
                 </span>
               </div>

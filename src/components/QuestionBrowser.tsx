@@ -131,7 +131,7 @@ export default function QuestionBrowser({
               Problem Library
             </h2>
           </div>
-          <p className="text-slate-600 dark:text-slate-400 text-sm mt-0.5">Choose a coding challenge to solve or test</p>
+          <p className="text-slate-600 dark:text-slate-400 text-sm xl:text-base mt-0.5">Choose a coding challenge to solve or test</p>
         </div>
 
         {isFacultyOrAdmin && onCreateProblem && (
@@ -191,7 +191,7 @@ export default function QuestionBrowser({
       {/* LeetCode-style Problem Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
         {/* Table Column Headers */}
-        <div className="grid grid-cols-12 gap-3 px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-300 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90">
+        <div className="grid grid-cols-12 gap-3 px-4 xl:px-5 py-2.5 xl:py-3 text-xs xl:text-sm font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-300 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90">
           <div className="col-span-1 text-center">Status</div>
           <div className="col-span-6 sm:col-span-5">Title</div>
           <div className="hidden sm:block sm:col-span-2">Category</div>
@@ -211,7 +211,7 @@ export default function QuestionBrowser({
               <div
                 key={question.id}
                 onClick={() => onSelectQuestion(question)}
-                className={`grid grid-cols-12 gap-3 px-4 py-2.5 items-center text-sm transition-colors cursor-pointer ${
+                className={`grid grid-cols-12 gap-3 px-4 xl:px-5 py-2.5 xl:py-3 items-center text-sm xl:text-[15px] transition-colors cursor-pointer ${
                   isEven ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/35'
                 } hover:bg-blue-50/70 dark:hover:bg-slate-800/70`}
               >
@@ -234,17 +234,17 @@ export default function QuestionBrowser({
                 </div>
 
                 {/* Category */}
-                <div className="hidden sm:flex sm:col-span-2 items-center text-xs text-slate-500 dark:text-slate-400 truncate">
+                <div className="hidden sm:flex sm:col-span-2 items-center text-xs xl:text-sm text-slate-500 dark:text-slate-400 truncate">
                   <span className="truncate">{question.category}</span>
                 </div>
 
                 {/* Score / Tests */}
-                <div className="col-span-2 sm:col-span-2 text-right sm:text-left text-xs text-slate-500 dark:text-slate-400 font-mono">
+                <div className="col-span-2 sm:col-span-2 text-right sm:text-left text-xs xl:text-sm text-slate-500 dark:text-slate-400 font-mono">
                   <span>{totalPoints > 0 ? `${totalPoints} pts` : `${question.testCases?.length || 0} tests`}</span>
                 </div>
 
                 {/* Difficulty (Pure LeetCode colored text) */}
-                <div className="col-span-2 sm:col-span-1 text-right sm:text-left text-xs">
+                <div className="col-span-2 sm:col-span-1 text-right sm:text-left text-xs xl:text-sm">
                   {question.difficulty === 'Easy' ? (
                     <span className="text-teal-600 dark:text-teal-400 font-semibold">Easy</span>
                   ) : question.difficulty === 'Hard' ? (

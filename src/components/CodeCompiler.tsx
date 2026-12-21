@@ -184,7 +184,7 @@ export default function CodeCompiler() {
                 Code Playground
               </h1>
             </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm xl:text-base text-slate-500 dark:text-slate-400">
               {isWebMode 
                 ? 'Interactive live web preview with real-time reload & dev console.' 
                 : isSqlMode
@@ -200,7 +200,7 @@ export default function CodeCompiler() {
             <Button
               onClick={() => setIsDebugOpen(true)}
               variant="debug"
-              className="h-9 px-3.5 text-xs font-semibold rounded-lg shadow-xs flex items-center gap-1.5 transition-all text-white cursor-pointer shrink-0"
+              className="h-9 px-3.5 text-xs xl:text-sm font-semibold rounded-lg shadow-xs flex items-center gap-1.5 transition-all text-white cursor-pointer shrink-0"
             >
               <Bug size={14} />
               <span>Debug</span>
@@ -210,7 +210,7 @@ export default function CodeCompiler() {
               onClick={handleRunCode}
               disabled={isLoading}
               variant="success"
-              className="h-9 px-4 text-xs font-semibold rounded-lg shadow-xs flex items-center gap-2 transition-all disabled:opacity-50 text-white cursor-pointer shrink-0"
+              className="h-9 px-4 text-xs xl:text-sm font-semibold rounded-lg shadow-xs flex items-center gap-2 transition-all disabled:opacity-50 text-white cursor-pointer shrink-0"
             >
               {isLoading ? (
                 <>
@@ -345,7 +345,7 @@ export default function CodeCompiler() {
                       </TabsTrigger>
                     </TabsList>
 
-                    <div className="flex-1 min-h-[360px] h-[clamp(360px,calc(100vh-270px),780px)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-lg p-4 font-mono text-xs overflow-auto border border-slate-200 dark:border-slate-800 shadow-inner transition-colors">
+                    <div className="flex-1 min-h-[360px] h-[clamp(360px,calc(100vh-270px),780px)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-lg p-4 font-mono text-xs xl:text-sm overflow-auto border border-slate-200 dark:border-slate-800 shadow-inner transition-colors">
                       {isLoading ? (
                         <div className="flex items-center justify-center h-full text-slate-500 dark:text-slate-400 gap-2">
                           <Loader2 size={16} className="animate-spin text-blue-600 dark:text-blue-500" />

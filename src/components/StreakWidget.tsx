@@ -77,7 +77,7 @@ export default function StreakWidget({ userId = 'usr_faculty', userRole = 'FACUL
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="h-8 flex items-center gap-1.5 px-2.5 rounded-full text-xs font-semibold bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-red-500/15 text-amber-600 dark:text-amber-400 border border-amber-300/60 dark:border-amber-700/50 hover:from-amber-500/25 hover:to-orange-500/25 transition-all shadow-2xs cursor-pointer group"
+        className="h-8 xl:h-9 flex items-center gap-1.5 px-2.5 xl:px-3 rounded-full text-xs xl:text-sm font-semibold bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-red-500/15 text-amber-600 dark:text-amber-400 border border-amber-300/60 dark:border-amber-700/50 hover:from-amber-500/25 hover:to-orange-500/25 transition-all shadow-2xs cursor-pointer group"
         title="View your Coding Streak & Activity"
       >
         <span className="relative flex items-center justify-center">

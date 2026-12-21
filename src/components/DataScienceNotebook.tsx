@@ -139,7 +139,7 @@ export default function DataScienceNotebook({
               <BarChart2 size={20} />
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h1 className="text-base sm:text-lg xl:text-xl font-bold text-slate-900 dark:text-white">
                 Data Science &amp; ML Notebook
               </h1>
             </div>
@@ -149,7 +149,7 @@ export default function DataScienceNotebook({
             <Button
               onClick={runAllCells}
               size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1.5 cursor-pointer"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs xl:text-sm xl:h-9 xl:px-3.5 font-semibold gap-1.5 cursor-pointer"
             >
               <Play size={13} />
               Run All
@@ -158,7 +158,7 @@ export default function DataScienceNotebook({
               onClick={addCell}
               size="sm"
               variant="outline"
-              className="text-xs font-semibold gap-1.5 cursor-pointer"
+              className="text-xs xl:text-sm xl:h-9 xl:px-3.5 font-semibold gap-1.5 cursor-pointer"
             >
               <Plus size={13} />
               Add Cell
@@ -213,12 +213,12 @@ export default function DataScienceNotebook({
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs"
             >
               {/* Cell Toolbar */}
-              <div className="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between px-3 xl:px-4 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="font-mono text-xs xl:text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                     In [{cell.isRunning ? '*' : cell.executionCount ?? ' '}]:
                   </span>
-                  <span className="text-[11px] text-slate-400">Python (Data Science)</span>
+                  <span className="text-[11px] xl:text-xs text-slate-400">Python (Data Science)</span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -226,7 +226,7 @@ export default function DataScienceNotebook({
                     onClick={() => runCell(cell.id)}
                     disabled={cell.isRunning}
                     size="sm"
-                    className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1 cursor-pointer"
+                    className="h-7 xl:h-8 px-2.5 xl:px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs xl:text-sm font-semibold gap-1 cursor-pointer"
                   >
                     {cell.isRunning ? (
                       <>
@@ -290,7 +290,7 @@ export default function DataScienceNotebook({
                         <Terminal size={12} />
                         Output
                       </div>
-                      <pre className="text-xs font-mono text-slate-800 dark:text-slate-200 whitespace-pre-wrap overflow-x-auto">
+                      <pre className="text-xs xl:text-sm font-mono text-slate-800 dark:text-slate-200 whitespace-pre-wrap overflow-x-auto">
                         {cell.stdout}
                       </pre>
                     </div>
@@ -298,11 +298,11 @@ export default function DataScienceNotebook({
 
                   {cell.stderr && (
                     <div className="rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-3">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400 mb-1">
+                      <div className="flex items-center gap-1.5 text-[11px] xl:text-xs font-semibold text-red-600 dark:text-red-400 mb-1">
                         <AlertCircle size={12} />
                         Error
                       </div>
-                      <pre className="text-xs font-mono text-red-700 dark:text-red-300 whitespace-pre-wrap overflow-x-auto">
+                      <pre className="text-xs xl:text-sm font-mono text-red-700 dark:text-red-300 whitespace-pre-wrap overflow-x-auto">
                         {cell.stderr}
                       </pre>
                     </div>

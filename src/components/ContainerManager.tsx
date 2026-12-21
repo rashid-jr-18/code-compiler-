@@ -260,15 +260,15 @@ export default function ContainerManager({
   );
 
   return (
-    <div className="space-y-4 sm:space-y-5 w-full max-w-6xl mx-auto">
+    <div className="space-y-4 sm:space-y-5 w-full max-w-7xl mx-auto">
       {/* Child Assessments List */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-0.5">
-          <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-            <FileCode size={15} className="text-blue-600 dark:text-blue-400" />
+          <h3 className="text-xs sm:text-sm xl:text-base font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+            <FileCode className="text-blue-600 dark:text-blue-400 w-[15px] h-[15px] xl:w-[17px] xl:h-[17px]" />
             Existing Assessments ({childAssessments.length})
           </h3>
-          <span className="text-[11px] sm:text-xs text-slate-500">
+          <span className="text-[11px] sm:text-xs xl:text-sm text-slate-500">
             Each assessment has its own questions, submissions, and export.
           </span>
         </div>
@@ -327,10 +327,10 @@ export default function ContainerManager({
                         <Code2 size={18} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
+                        <h4 className="text-sm sm:text-base xl:text-lg font-bold text-slate-900 dark:text-white leading-snug break-words">
                           {asg.title}
                         </h4>
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs xl:text-sm text-slate-500 dark:text-slate-400 mt-1">
                           <span className="inline-flex items-center gap-1 font-medium whitespace-nowrap">
                             <Calendar size={12} className="text-slate-400 shrink-0" />
                             Due: {dueDateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -353,7 +353,7 @@ export default function ContainerManager({
                           <span className="whitespace-nowrap">{(asg.questions || []).length} Problem{(asg.questions || []).length !== 1 ? 's' : ''}</span>
                         </div>
                         {asg.instructions && (
-                          <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1 mt-1.5">
+                          <p className="text-xs xl:text-sm text-slate-600 dark:text-slate-400 line-clamp-1 mt-1.5">
                             {asg.instructions}
                           </p>
                         )}
@@ -387,7 +387,7 @@ export default function ContainerManager({
                   {/* Bottom Tier: Submissions Status & Action Buttons */}
                   <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
                     {/* Left: Submission Count Badge */}
-                    <div className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs font-medium flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                    <div className="px-2.5 xl:px-3 py-1 xl:py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs xl:text-sm font-medium flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
                       <Users size={13} className="text-slate-400" />
                       <span>{submittedCount}/{totalLearners} Submitted</span>
                     </div>
@@ -397,7 +397,7 @@ export default function ContainerManager({
                       <Button
                         onClick={() => onViewResults(asg)}
                         size="sm"
-                        className="h-8 bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 sm:px-3 gap-1.5 font-medium rounded-lg shadow-xs"
+                        className="h-8 xl:h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs xl:text-sm px-2.5 sm:px-3 xl:px-3.5 gap-1.5 font-medium rounded-lg shadow-xs"
                       >
                         <BarChart3 size={13} />
                         <span>View Results</span>
@@ -407,7 +407,7 @@ export default function ContainerManager({
                         onClick={() => handleExportCsv(asg)}
                         variant="outline"
                         size="sm"
-                        className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs px-2.5 sm:px-3 gap-1.5 font-medium"
+                        className="h-8 xl:h-9 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs xl:text-sm px-2.5 sm:px-3 xl:px-3.5 gap-1.5 font-medium"
                         title="Download results as CSV"
                       >
                         <Download size={13} />
@@ -418,7 +418,7 @@ export default function ContainerManager({
                         onClick={() => handleCopyLink(asg)}
                         variant="outline"
                         size="sm"
-                        className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs px-2.5 sm:px-3 gap-1 font-medium"
+                        className="h-8 xl:h-9 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs xl:text-sm px-2.5 sm:px-3 xl:px-3.5 gap-1 font-medium"
                         title="Copy Direct Brightspace Launch Link"
                       >
                         <LinkIcon size={13} />
