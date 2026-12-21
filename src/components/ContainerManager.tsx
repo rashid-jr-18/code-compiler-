@@ -7,14 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Input, TextArea } from '@/components/ui/input';
 import { 
   PlusCircle, 
-  Layers, 
   Calendar, 
   Download, 
   BarChart3, 
   Edit3, 
   Trash2, 
   Code2, 
-  RotateCw, 
   CheckCircle2, 
   Clock, 
   BookOpen,
@@ -65,27 +63,6 @@ export default function ContainerManager({
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<Array<{ questionId: string; points: number }>>([]);
   const [questionSearch, setQuestionSearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSyncingRoster, setIsSyncingRoster] = useState(false);
-
-  const handleSyncRoster = async () => {
-    setIsSyncingRoster(true);
-    const toastId = toast.loading('Syncing class roster from Brightspace...');
-    try {
-      const res = await fetch(`/compiler/api/courses/${course.id}/sync-roster`, {
-        method: 'POST',
-        headers: { 'x-user-role': 'FACULTY' }
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Sync failed');
-      toast.success(`Successfully synced ${data.count} learners from Brightspace!`, { id: toastId });
-      fetchChildAssessments();
-      onContainerUpdated?.();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to sync roster from Brightspace', { id: toastId });
-    } finally {
-      setIsSyncingRoster(false);
-    }
-  };
 
   // Fetch child assessments under this specific container
   const fetchChildAssessments = async () => {
@@ -284,61 +261,6 @@ export default function ContainerManager({
 
   return (
     <div className="space-y-4 sm:space-y-5 w-full max-w-6xl mx-auto">
-      {/* Container Header */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
-              {course.code || course.title.split(':')[0]}
-            </span>
-          </div>
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-2 tracking-tight">
-            <Layers className="text-blue-600 dark:text-blue-400 shrink-0" size={20} />
-            <span className="truncate">{container.name}</span>
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            onClick={handleSyncRoster}
-            disabled={isSyncingRoster}
-            variant="outline"
-            size="sm"
-            className="h-9 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium px-3 gap-1.5 rounded-lg"
-            title="Fetch and sync enrolled students from Brightspace"
-          >
-            <Users size={14} className={isSyncingRoster ? 'animate-spin' : ''} />
-            <span>Sync Roster</span>
-          </Button>
-
-          <Button
-            onClick={() => {
-              if (onSetAssignment) {
-                onSetAssignment();
-              } else {
-                resetForm();
-                setIsCreateOpen(true);
-              }
-            }}
-            size="sm"
-            className="h-9 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm px-3 gap-1.5 shadow-sm rounded-lg"
-          >
-            <PlusCircle size={15} />
-            <span>Set Assignment</span>
-          </Button>
-
-          <Button
-            onClick={fetchChildAssessments}
-            variant="outline"
-            size="sm"
-            className="h-9 w-9 p-0 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            title="Refresh Assessments"
-          >
-            <RotateCw size={14} className={isLoading ? 'animate-spin' : ''} />
-          </Button>
-        </div>
-      </div>
-
       {/* Child Assessments List */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-0.5">
