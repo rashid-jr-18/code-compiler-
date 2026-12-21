@@ -25,6 +25,9 @@ interface RecordingEntry {
   submissionStatus?: string;
   score?: number;
   submittedCode?: string;
+  violationLimit: number;
+  actionOnLimit?: string;
+  proctoringStatus?: string;
   violations: Array<{ type: string; timestamp: string; details?: string }>;
   attentionFlags: Array<{ type: string; timestamp: string; details?: string }>;
 }
@@ -143,6 +146,9 @@ export async function GET(req: NextRequest) {
         submissionStatus: learnerRecord?.status || session?.status,
         score: learnerRecord?.score,
         submittedCode: latestSub?.code,
+        violationLimit: assignment?.proctoringConfig?.violationLimit || 3,
+        actionOnLimit: assignment?.proctoringConfig?.actionOnLimit || 'FLAG_REVIEW',
+        proctoringStatus: session?.status,
         violations,
         attentionFlags,
       };

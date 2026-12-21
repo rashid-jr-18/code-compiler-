@@ -283,40 +283,6 @@ export default function SetAssignment({
             <span className="truncate">Set Course Assessment</span>
           </h2>
         </div>
-
-        {/* Top Summary & Quick Actions */}
-        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 pt-2.5 xl:pt-0 border-t xl:border-t-0 border-slate-100 dark:border-slate-800 shrink-0">
-          <div className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-xs">
-            <span className="text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">Total:</span>
-            <span className="font-extrabold text-slate-900 dark:text-white whitespace-nowrap">{totalPoints} pts</span>
-            <span className="text-[11px] text-slate-400 whitespace-nowrap">({selectedQuestions.length} Qs)</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {onCancel && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onCancel}
-                className="text-xs h-9 px-3 rounded-lg border-slate-300 dark:border-slate-700"
-              >
-                Cancel
-              </Button>
-            )}
-
-            <Button
-              type="button"
-              onClick={handleSubmit}
-              disabled={isSubmitting || selectedQuestions.length === 0 || !title.trim()}
-              size="sm"
-              className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Save size={14} />
-              <span>{isSubmitting ? 'Creating...' : 'Create & Publish'}</span>
-            </Button>
-          </div>
-        </div>
       </div>
 
       {/* 2-Column Split Workspace */}

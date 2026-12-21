@@ -6,6 +6,7 @@ import {
   Monitor,
   Camera,
   ShieldAlert,
+  ShieldCheck,
   Clock,
   Search,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
   AlertTriangle,
   Lock,
   LogOut,
+  CheckCircle2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -40,9 +42,14 @@ interface RecordingSession {
   submissionStatus?: string;
   score?: number;
   submittedCode?: string;
+  violationLimit?: number;
+  actionOnLimit?: string;
+  proctoringStatus?: string;
   violations: RecordingViolation[];
   attentionFlags?: RecordingViolation[];
 }
+
+type ViolationFilter = 'ALL' | 'EXCEEDED' | 'ANY_FLAGS' | 'CLEAN';
 
 function formatBytes(bytes: number) {
   if (!bytes) return '0 MB';
@@ -60,10 +67,27 @@ function formatMMSS(sec: number) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function getViolationSummary(rec: RecordingSession) {
+  const count = rec.violations.length;
+  const limit = rec.violationLimit || 3;
+  const hasExceeded = count >= limit;
+  const hasAny = count > 0;
+  return { count, limit, hasExceeded, hasAny };
+}
+
+function getViolationBreakdown(violations: RecordingViolation[]): Array<{ type: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const v of violations) {
+    counts.set(v.type, (counts.get(v.type) || 0) + 1);
+  }
+  return Array.from(counts.entries()).map(([type, count]) => ({ type, count }));
+}
+
 export default function ProctoringRecordingsPage() {
   const [recordings, setRecordings] = useState<RecordingSession[]>([]);
   const [selected, setSelected] = useState<RecordingSession | null>(null);
   const [search, setSearch] = useState('');
+  const [violationFilter, setViolationFilter] = useState<ViolationFilter>('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [needsLogin, setNeedsLogin] = useState(false);
@@ -94,8 +118,12 @@ export default function ProctoringRecordingsPage() {
       const data = await res.json();
       const list: RecordingSession[] = data.recordings || [];
       setRecordings(list);
-      if (list.length > 0 && !selected) {
-        setSelected(list[0]);
+      if (list.length > 0) {
+        setSelected((prev) =>
+          prev ? list.find((r) => r.sessionId === prev.sessionId) || list[0] : list[0]
+        );
+      } else {
+        setSelected(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load recordings');
@@ -156,30 +184,48 @@ export default function ProctoringRecordingsPage() {
     }
   };
 
-  const filtered = recordings.filter(
-    (r) =>
-      r.learnerName.toLowerCase().includes(search.toLowerCase()) ||
-      r.learnerId.toLowerCase().includes(search.toLowerCase()) ||
-      r.assignmentId.toLowerCase().includes(search.toLowerCase()) ||
-      r.sessionId.toLowerCase().includes(search.toLowerCase())
-  );
+  const searchMatches = recordings.filter((r) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      r.learnerName.toLowerCase().includes(q) ||
+      (r.learnerEmail || '').toLowerCase().includes(q) ||
+      r.learnerId.toLowerCase().includes(q) ||
+      (r.assignmentTitle || '').toLowerCase().includes(q) ||
+      (r.courseTitle || '').toLowerCase().includes(q) ||
+      r.assignmentId.toLowerCase().includes(q) ||
+      r.sessionId.toLowerCase().includes(q)
+    );
+  });
+
+  const exceededCount = searchMatches.filter((r) => getViolationSummary(r).hasExceeded).length;
+  const anyFlagCount = searchMatches.filter((r) => getViolationSummary(r).hasAny).length;
+  const cleanCount = searchMatches.filter((r) => !getViolationSummary(r).hasAny).length;
+
+  const filtered = searchMatches.filter((r) => {
+    const { hasExceeded, hasAny } = getViolationSummary(r);
+    if (violationFilter === 'EXCEEDED') return hasExceeded;
+    if (violationFilter === 'ANY_FLAGS') return hasAny;
+    if (violationFilter === 'CLEAN') return !hasAny;
+    return true;
+  });
 
   if (needsLogin) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 shadow-lg space-y-5">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600">
               <Lock size={20} />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-white">University Proctor Portal</h1>
-              <p className="text-xs text-slate-400">Sign in to review exam recordings & violations</p>
+              <h1 className="text-lg font-bold text-slate-900">University Proctor Portal</h1>
+              <p className="text-xs text-slate-500">Sign in to review exam recordings & violations</p>
             </div>
           </div>
 
           {loginError && (
-            <div className="bg-rose-950/40 border border-rose-800 text-rose-300 rounded-lg p-3 text-xs flex items-center gap-2">
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-lg p-3 text-xs flex items-center gap-2">
               <AlertTriangle size={14} className="shrink-0" />
               <span>{loginError}</span>
             </div>
@@ -187,7 +233,7 @@ export default function ProctoringRecordingsPage() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
               <input
                 type="text"
                 required
@@ -195,12 +241,12 @@ export default function ProctoringRecordingsPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter instructor/admin username"
-                className="w-full px-3 py-2 text-sm bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
               <input
                 type="password"
                 required
@@ -208,7 +254,7 @@ export default function ProctoringRecordingsPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full px-3 py-2 text-sm bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
@@ -225,39 +271,46 @@ export default function ProctoringRecordingsPage() {
     );
   }
 
+  const activeSession =
+    (selected && filtered.find((r) => r.sessionId === selected.sessionId)) ||
+    filtered[0] ||
+    null;
+  const selectedSummary = activeSession ? getViolationSummary(activeSession) : null;
+  const selectedBreakdown = activeSession ? getViolationBreakdown(activeSession.violations) : [];
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-6">
+    <div className="min-h-screen bg-slate-50 text-slate-900 p-4 sm:p-6">
       <div className="max-w-7xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600">
               <Video size={20} />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-white">Instructor Proctoring Recordings</h1>
-              <p className="text-xs text-slate-400">
-                Full-session webcam & exam screen recordings with violation timestamps
+              <h1 className="text-lg font-bold text-slate-900">Instructor Proctoring Recordings</h1>
+              <p className="text-xs text-slate-500">
+                Full-session webcam &amp; exam screen recordings with violation threshold status
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search student or assignment..."
-                className="pl-8 pr-3 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-64"
+                placeholder="Search student, email, or assignment..."
+                className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-64"
               />
             </div>
             <Button
               onClick={fetchRecordings}
               variant="outline"
               size="sm"
-              className="border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 text-xs gap-1.5 cursor-pointer"
+              className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs gap-1.5 cursor-pointer"
             >
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               Refresh
@@ -266,7 +319,7 @@ export default function ProctoringRecordingsPage() {
               onClick={handleLogout}
               variant="outline"
               size="sm"
-              className="border-slate-700 bg-slate-800 text-rose-300 hover:bg-rose-950/50 text-xs gap-1.5 cursor-pointer"
+              className="border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs gap-1.5 cursor-pointer"
             >
               <LogOut size={13} />
               Sign Out
@@ -275,7 +328,7 @@ export default function ProctoringRecordingsPage() {
         </div>
 
         {error && (
-          <div className="bg-rose-950/40 border border-rose-800 text-rose-300 rounded-xl p-4 text-sm flex items-center gap-2">
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-4 text-sm flex items-center gap-2">
             <AlertTriangle size={16} />
             <span>{error}</span>
           </div>
@@ -283,54 +336,121 @@ export default function ProctoringRecordingsPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Left: Session List */}
-          <div className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col max-h-[750px]">
-            <div className="px-4 py-3 border-b border-slate-800 text-xs font-semibold text-slate-300 uppercase tracking-wider flex justify-between">
-              <span>Recorded Sessions ({filtered.length})</span>
+          <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col max-h-[760px] shadow-xs">
+            <div className="px-4 py-3 border-b border-slate-200 space-y-2.5 bg-slate-50/70">
+              <div className="text-xs font-semibold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+                <span>Recorded Sessions ({filtered.length})</span>
+                <span className="text-[10px] font-medium normal-case text-slate-500">
+                  Red = ≥ limit • Green = &lt; limit
+                </span>
+              </div>
+
+              {/* Quick Violation Status Filter */}
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setViolationFilter('ALL')}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    violationFilter === 'ALL'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  All ({searchMatches.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViolationFilter('EXCEEDED')}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    violationFilter === 'EXCEEDED'
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                  }`}
+                >
+                  Exceeded ({exceededCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViolationFilter('ANY_FLAGS')}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    violationFilter === 'ANY_FLAGS'
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  Any Flags ({anyFlagCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViolationFilter('CLEAN')}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    violationFilter === 'CLEAN'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                  }`}
+                >
+                  Clean ({cleanCount})
+                </button>
+              </div>
             </div>
 
-            <div className="overflow-y-auto divide-y divide-slate-800/70 flex-1">
+            <div className="overflow-y-auto divide-y divide-slate-200 flex-1 bg-white">
               {filtered.length === 0 ? (
                 <div className="p-8 text-center text-xs text-slate-500">
-                  {loading ? 'Loading recordings...' : 'No recorded proctoring sessions yet.'}
+                  {loading ? 'Loading recordings...' : 'No recorded proctoring sessions match this filter.'}
                 </div>
               ) : (
                 filtered.map((rec) => {
-                  const isActive = selected?.sessionId === rec.sessionId;
+                  const isActive = activeSession?.sessionId === rec.sessionId;
+                  const { count, limit, hasExceeded, hasAny } = getViolationSummary(rec);
                   return (
                     <button
                       key={rec.sessionId}
                       type="button"
                       onClick={() => setSelected(rec)}
                       className={`w-full text-left p-3.5 transition-colors cursor-pointer ${
-                        isActive ? 'bg-indigo-950/50 border-l-2 border-indigo-500' : 'hover:bg-slate-800/50'
+                        isActive
+                          ? 'bg-indigo-50/80 border-l-4 border-indigo-600'
+                          : 'hover:bg-slate-50 border-l-4 border-transparent'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="font-semibold text-sm text-white flex items-center gap-1.5 truncate">
-                          <User size={13} className="text-indigo-400 shrink-0" />
+                        <span className="font-semibold text-sm text-slate-900 flex items-center gap-1.5 truncate">
+                          <User size={13} className="text-indigo-600 shrink-0" />
                           {rec.learnerName}
                         </span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            rec.violations.length > 0
-                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 border ${
+                            hasExceeded
+                              ? 'bg-rose-50 text-rose-700 border-rose-300'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-300'
                           }`}
                         >
-                          {rec.violations.length} flags
+                          {count}/{limit} flags
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {rec.assignmentTitle || rec.assignmentId}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-600 truncate">
+                          {rec.assignmentTitle || rec.assignmentId}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold shrink-0 ${
+                            hasExceeded
+                              ? 'text-rose-600'
+                              : hasAny
+                              ? 'text-emerald-700'
+                              : 'text-emerald-600'
+                          }`}
+                        >
+                          {hasExceeded ? 'Violated Limit' : hasAny ? 'Within Limit' : 'No Violations'}
+                        </span>
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
                         <span className="flex items-center gap-1">
                           <Clock size={10} />
                           {new Date(rec.updatedAt).toLocaleString()}
                         </span>
-                        <span>
-                          {formatBytes(rec.screenSize + rec.webcamSize)}
-                        </span>
+                        <span>{formatBytes(rec.screenSize + rec.webcamSize)}</span>
                       </div>
                     </button>
                   );
@@ -341,104 +461,149 @@ export default function ProctoringRecordingsPage() {
 
           {/* Right: Video Players & Violation Timeline */}
           <div className="lg:col-span-8 space-y-4">
-            {selected ? (
+            {activeSession && selectedSummary ? (
               <>
                 {/* Player Controls */}
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-sm font-bold text-white">
-                      {selected.learnerName}
-                      {selected.learnerEmail ? ` (${selected.learnerEmail})` : ''} — {selected.assignmentTitle || selected.assignmentId}
-                    </h2>
-                    <p className="text-xs text-slate-400">
-                      {selected.courseTitle ? `${selected.courseTitle} • ` : ''}
-                      Started: {new Date(selected.startTime).toLocaleString()}
-                      {selected.submissionStatus ? ` • Status: ${selected.submissionStatus}` : ''}
-                      {selected.score !== undefined ? ` • Score: ${selected.score}` : ''}
-                    </p>
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        {activeSession.learnerName}
+                        {activeSession.learnerEmail ? ` (${activeSession.learnerEmail})` : ''} — {activeSession.assignmentTitle || activeSession.assignmentId}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {activeSession.courseTitle ? `${activeSession.courseTitle} • ` : ''}
+                        Started: {new Date(activeSession.startTime).toLocaleString()}
+                        {activeSession.submissionStatus ? ` • Status: ${activeSession.submissionStatus}` : ''}
+                        {activeSession.score !== undefined ? ` • Score: ${activeSession.score}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          screenVideoRef.current?.play().catch(() => {});
+                          webcamVideoRef.current?.play().catch(() => {});
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer mr-2"
+                      >
+                        <Play size={12} />
+                        Play Both
+                      </button>
+                      <span className="text-xs text-slate-500 mr-1">Speed:</span>
+                      {[1, 1.5, 2, 4].map((spd) => (
+                        <button
+                          key={spd}
+                          type="button"
+                          onClick={() => applySpeed(spd)}
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer ${
+                            playbackRate === spd
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {spd}x
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        screenVideoRef.current?.play().catch(() => {});
-                        webcamVideoRef.current?.play().catch(() => {});
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer mr-2"
-                    >
-                      <Play size={12} />
-                      Play Both
-                    </button>
-                    <span className="text-xs text-slate-400 mr-1">Speed:</span>
-                    {[1, 1.5, 2, 4].map((spd) => (
-                      <button
-                        key={spd}
-                        type="button"
-                        onClick={() => applySpeed(spd)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                          playbackRate === spd
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        }`}
-                      >
-                        {spd}x
-                      </button>
-                    ))}
+                  {/* At-a-Glance Violation Status Banner for Selected Learner */}
+                  <div
+                    className={`rounded-lg border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      selectedSummary.hasExceeded
+                        ? 'bg-rose-50 border-rose-200 text-rose-800'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-semibold">
+                      {selectedSummary.hasExceeded ? (
+                        <ShieldAlert size={16} className="text-rose-600 shrink-0" />
+                      ) : selectedSummary.hasAny ? (
+                        <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                      ) : (
+                        <ShieldCheck size={16} className="text-emerald-600 shrink-0" />
+                      )}
+                      <span>
+                        {selectedSummary.hasExceeded
+                          ? `Violation Limit Exceeded (${selectedSummary.count} / ${selectedSummary.limit} flags)`
+                          : selectedSummary.hasAny
+                          ? `Within Allowed Limit (${selectedSummary.count} / ${selectedSummary.limit} flags)`
+                          : `Clean Session — No Violations (0 / ${selectedSummary.limit} flags)`}
+                      </span>
+                    </div>
+
+                    {selectedBreakdown.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {selectedBreakdown.map((item) => (
+                          <span
+                            key={item.type}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              selectedSummary.hasExceeded
+                                ? 'bg-white text-rose-700 border-rose-200'
+                                : 'bg-white text-emerald-700 border-emerald-200'
+                            }`}
+                          >
+                            {item.count}× {item.type}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Side-by-Side Videos */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-300">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2 shadow-xs">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
                       <span className="flex items-center gap-1.5">
-                        <Monitor size={14} className="text-indigo-400" />
+                        <Monitor size={14} className="text-indigo-600" />
                         Exam Screen Recording
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        {formatBytes(selected.screenSize)}
+                        {formatBytes(activeSession.screenSize)}
                       </span>
                     </div>
-                    {selected.screenFile ? (
+                    {activeSession.screenFile ? (
                       <video
-                        key={selected.screenFile}
+                        key={activeSession.screenFile}
                         ref={screenVideoRef}
                         controls
                         preload="auto"
                         playsInline
                         className="w-full rounded-lg bg-black aspect-video"
-                        src={`/compiler/api/proctoring/recording/${selected.screenFile}`}
+                        src={`/compiler/api/proctoring/recording/${activeSession.screenFile}`}
                       />
                     ) : (
-                      <div className="aspect-video rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-xs text-slate-500">
+                      <div className="aspect-video rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs text-slate-500">
                         No screen recording available
                       </div>
                     )}
                   </div>
 
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-300">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2 shadow-xs">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
                       <span className="flex items-center gap-1.5">
-                        <Camera size={14} className="text-emerald-400" />
+                        <Camera size={14} className="text-emerald-600" />
                         Webcam Recording
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        {formatBytes(selected.webcamSize)}
+                        {formatBytes(activeSession.webcamSize)}
                       </span>
                     </div>
-                    {selected.webcamFile ? (
+                    {activeSession.webcamFile ? (
                       <video
-                        key={selected.webcamFile}
+                        key={activeSession.webcamFile}
                         ref={webcamVideoRef}
                         controls
                         preload="auto"
                         playsInline
                         className="w-full rounded-lg bg-black aspect-video"
-                        src={`/compiler/api/proctoring/recording/${selected.webcamFile}`}
+                        src={`/compiler/api/proctoring/recording/${activeSession.webcamFile}`}
                       />
                     ) : (
-                      <div className="aspect-video rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-xs text-slate-500">
+                      <div className="aspect-video rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs text-slate-500">
                         No webcam recording available
                       </div>
                     )}
@@ -446,44 +611,56 @@ export default function ProctoringRecordingsPage() {
                 </div>
 
                 {/* Violation Timeline */}
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
-                    <ShieldAlert size={14} className="text-rose-400" />
-                    Cheating & Violation Timeline ({selected.violations.length})
+                <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                      <ShieldAlert
+                        size={14}
+                        className={selectedSummary.hasExceeded ? 'text-rose-600' : 'text-emerald-600'}
+                      />
+                      Cheating &amp; Violation Timeline ({selectedSummary.count} / {selectedSummary.limit})
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        selectedSummary.hasExceeded
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}
+                    >
+                      {selectedSummary.hasExceeded ? 'Limit Exceeded' : 'Within Limit'}
+                    </span>
                   </div>
 
-                  {selected.violations.length === 0 ? (
-                    <p className="text-xs text-slate-500">
+                  {activeSession.violations.length === 0 ? (
+                    <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
                       No violations flagged during this session.
                     </p>
                   ) : (
                     <div className="space-y-2 max-h-56 overflow-y-auto">
-                      {selected.violations.map((v, i) => {
-                        const offsetSec = formatOffsetSeconds(selected.startTime, v.timestamp);
+                      {activeSession.violations.map((v, i) => {
+                        const offsetSec = formatOffsetSeconds(activeSession.startTime, v.timestamp);
                         return (
                           <button
                             key={i}
                             type="button"
                             onClick={() => jumpToSeconds(offsetSec)}
-                            className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-left transition-colors cursor-pointer"
+                            className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors cursor-pointer"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-600/20 text-indigo-300 font-mono text-xs font-semibold">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-xs font-semibold">
                                 <Play size={10} />
                                 {formatMMSS(offsetSec)}
                               </span>
                               <div>
-                                <div className="text-xs font-semibold text-rose-300">
+                                <div className="text-xs font-semibold text-rose-700">
                                   {v.type}
                                 </div>
                                 {v.details && (
-                                  <div className="text-[11px] text-slate-400">{v.details}</div>
+                                  <div className="text-[11px] text-slate-600">{v.details}</div>
                                 )}
                               </div>
                             </div>
-                            <span className="text-[10px] text-slate-500">
-                              Click to jump
-                            </span>
+                            <span className="text-[10px] text-slate-500">Click to jump</span>
                           </button>
                         );
                       })}
@@ -492,37 +669,37 @@ export default function ProctoringRecordingsPage() {
                 </div>
 
                 {/* Soft AI Attention & Distraction Flags */}
-                {selected.attentionFlags && selected.attentionFlags.length > 0 && (
-                  <div className="bg-slate-900 border border-amber-900/40 rounded-xl p-4 space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-                      <AlertTriangle size={14} className="text-amber-400" />
-                      AI Attention &amp; Gaze Flags ({selected.attentionFlags.length})
-                      <span className="text-[10px] font-normal normal-case text-slate-400">
+                {activeSession.attentionFlags && activeSession.attentionFlags.length > 0 && (
+                  <div className="bg-white border border-amber-200 rounded-xl p-4 space-y-3 shadow-xs">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800">
+                      <AlertTriangle size={14} className="text-amber-600" />
+                      AI Attention &amp; Gaze Flags ({activeSession.attentionFlags.length})
+                      <span className="text-[10px] font-normal normal-case text-slate-500">
                         (Soft review notes — not counted as exam violations)
                       </span>
                     </div>
 
                     <div className="space-y-2 max-h-48 overflow-y-auto">
-                      {selected.attentionFlags.map((flag, i) => {
-                        const offsetSec = formatOffsetSeconds(selected.startTime, flag.timestamp);
+                      {activeSession.attentionFlags.map((flag, i) => {
+                        const offsetSec = formatOffsetSeconds(activeSession.startTime, flag.timestamp);
                         return (
                           <button
                             key={i}
                             type="button"
                             onClick={() => jumpToSeconds(offsetSec)}
-                            className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-left transition-colors cursor-pointer"
+                            className="w-full flex items-center justify-between p-2.5 rounded-lg bg-amber-50/40 hover:bg-amber-50 border border-amber-200 text-left transition-colors cursor-pointer"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-xs font-semibold">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-xs font-semibold">
                                 <Play size={10} />
                                 {formatMMSS(offsetSec)}
                               </span>
                               <div>
-                                <div className="text-xs font-semibold text-amber-200">
+                                <div className="text-xs font-semibold text-amber-900">
                                   {flag.type}
                                 </div>
                                 {flag.details && (
-                                  <div className="text-[11px] text-slate-400">{flag.details}</div>
+                                  <div className="text-[11px] text-slate-600">{flag.details}</div>
                                 )}
                               </div>
                             </div>
@@ -535,20 +712,20 @@ export default function ProctoringRecordingsPage() {
                 )}
 
                 {/* Submitted Code Snapshot */}
-                {selected.submittedCode && (
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
-                    <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                {activeSession.submittedCode && (
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 shadow-xs">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
                       Submitted Code
                     </div>
-                    <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto max-h-64 whitespace-pre-wrap">
-                      {selected.submittedCode}
+                    <pre className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 overflow-x-auto max-h-64 whitespace-pre-wrap">
+                      {activeSession.submittedCode}
                     </pre>
                   </div>
                 )}
               </>
             ) : (
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-12 text-center text-slate-500 text-sm">
-                Select a recorded session on the left to review video & violations.
+              <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-500 text-sm shadow-xs">
+                Select a recorded session on the left to review video &amp; violations.
               </div>
             )}
           </div>

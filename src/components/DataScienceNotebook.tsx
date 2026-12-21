@@ -163,15 +163,6 @@ export default function DataScienceNotebook({
               <Plus size={13} />
               Add Cell
             </Button>
-            <Button
-              onClick={clearOutputs}
-              size="sm"
-              variant="outline"
-              className="text-xs font-semibold gap-1.5 cursor-pointer"
-            >
-              <RotateCcw size={13} />
-              Clear
-            </Button>
           </div>
         </div>
       ) : (
