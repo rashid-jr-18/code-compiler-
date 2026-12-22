@@ -22,7 +22,10 @@ import {
   UserCodingStats,
   ProctoringSession,
   ProctoringEvent,
-  PROCTORING_NON_VIOLATION_EVENTS
+  PROCTORING_NON_VIOLATION_EVENTS,
+  ProctorAdmin,
+  ProctorClient,
+  ProctorAuditLog
 } from '@/types';
 import { sampleQuestions } from '@/store/questionStore';
 
@@ -39,6 +42,9 @@ interface StoredDbSchema {
   communityPosts?: CommunityPost[];
   communityReplies?: CommunityReply[];
   proctoringSessions?: ProctoringSession[];
+  proctorAdmins?: ProctorAdmin[];
+  proctorClients?: ProctorClient[];
+  proctorAuditLogs?: ProctorAuditLog[];
 }
 
 class PersistentDatabase {
@@ -54,6 +60,9 @@ class PersistentDatabase {
   communityPosts: Map<string, CommunityPost> = new Map();
   communityReplies: Map<string, CommunityReply> = new Map();
   proctoringSessions: Map<string, ProctoringSession> = new Map();
+  proctorAdmins: Map<string, ProctorAdmin> = new Map();
+  proctorClients: Map<string, ProctorClient> = new Map();
+  proctorAuditLogs: ProctorAuditLog[] = [];
 
   private dbPath: string;
 
@@ -87,6 +96,9 @@ class PersistentDatabase {
         (data.communityPosts || []).forEach(cp => this.communityPosts.set(cp.id, cp));
         (data.communityReplies || []).forEach(cr => this.communityReplies.set(cr.id, cr));
         (data.proctoringSessions || []).forEach(ps => this.proctoringSessions.set(ps.id, ps));
+        (data.proctorAdmins || []).forEach(pa => this.proctorAdmins.set(pa.id, pa));
+        (data.proctorClients || []).forEach(pc => this.proctorClients.set(pc.id, pc));
+        this.proctorAuditLogs = Array.isArray(data.proctorAuditLogs) ? data.proctorAuditLogs : [];
 
         // Ensure default container exists if upgrading from previous db schema
         if (this.containers.size === 0 && this.courses.has('crs_cs101')) {
@@ -143,7 +155,10 @@ class PersistentDatabase {
         streaks: Array.from(this.streaks.values()),
         communityPosts: Array.from(this.communityPosts.values()),
         communityReplies: Array.from(this.communityReplies.values()),
-        proctoringSessions: Array.from(this.proctoringSessions.values())
+        proctoringSessions: Array.from(this.proctoringSessions.values()),
+        proctorAdmins: Array.from(this.proctorAdmins.values()),
+        proctorClients: Array.from(this.proctorClients.values()),
+        proctorAuditLogs: this.proctorAuditLogs.slice(0, 500)
       };
       fs.writeFileSync(this.dbPath, JSON.stringify(data, null, 2), 'utf-8');
     } catch (err) {
@@ -1525,6 +1540,178 @@ class PersistentDatabase {
       this.persist();
     }
   }
+
+  // --- Master / Proctor Portal Admin Credentials (DB-backed) ---
+  getProctorAdmins(): ProctorAdmin[] {
+    return Array.from(this.proctorAdmins.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  getProctorAdminById(id: string): ProctorAdmin | undefined {
+    return this.proctorAdmins.get(id);
+  }
+
+  getProctorAdminByUsername(username: string): ProctorAdmin | undefined {
+    const normalized = username.trim().toLowerCase();
+    return Array.from(this.proctorAdmins.values()).find(
+      (a) => a.username.trim().toLowerCase() === normalized
+    );
+  }
+
+  createProctorAdmin(data: {
+    name: string;
+    username: string;
+    passwordHash: string;
+    createdBy?: string;
+  }): ProctorAdmin {
+    const now = new Date().toISOString();
+    const admin: ProctorAdmin = {
+      id: `padmin_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      name: data.name.trim(),
+      username: data.username.trim().toLowerCase(),
+      passwordHash: data.passwordHash,
+      isActive: true,
+      tokenVersion: 1,
+      createdBy: data.createdBy,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.proctorAdmins.set(admin.id, admin);
+    this.persist();
+    return admin;
+  }
+
+  updateProctorAdmin(
+    id: string,
+    updates: Partial<
+      Pick<ProctorAdmin, 'name' | 'passwordHash' | 'isActive' | 'tokenVersion' | 'lastLoginAt'>
+    >
+  ): ProctorAdmin | undefined {
+    const existing = this.proctorAdmins.get(id);
+    if (!existing) return undefined;
+    const updated: ProctorAdmin = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    this.proctorAdmins.set(id, updated);
+    this.persist();
+    return updated;
+  }
+
+  deleteProctorAdmin(id: string): boolean {
+    const existed = this.proctorAdmins.delete(id);
+    if (existed) {
+      this.persist();
+    }
+    return existed;
+  }
+
+  // --- Multi-Client Proctor Portal Management & Audit Logs ---
+  getProctorClients(): ProctorClient[] {
+    return Array.from(this.proctorClients.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  getProctorClientById(id: string): ProctorClient | undefined {
+    return this.proctorClients.get(id);
+  }
+
+  getProctorClientByUsername(username: string): ProctorClient | undefined {
+    const normalized = username.trim().toLowerCase();
+    return Array.from(this.proctorClients.values()).find(
+      (c) => c.username.trim().toLowerCase() === normalized
+    );
+  }
+
+  createProctorClient(data: {
+    organizationName: string;
+    contactName?: string;
+    contactEmail?: string;
+    username: string;
+    passwordHash: string;
+    allowedCourseIds: string[];
+    notes?: string;
+  }): ProctorClient {
+    const now = new Date().toISOString();
+    const client: ProctorClient = {
+      id: `pclient_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      organizationName: data.organizationName.trim(),
+      contactName: data.contactName?.trim() || undefined,
+      contactEmail: data.contactEmail?.trim() || undefined,
+      username: data.username.trim().toLowerCase(),
+      passwordHash: data.passwordHash,
+      allowedCourseIds: Array.from(new Set(data.allowedCourseIds.filter(Boolean))),
+      isActive: true,
+      notes: data.notes?.trim() || undefined,
+      tokenVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.proctorClients.set(client.id, client);
+    this.persist();
+    return client;
+  }
+
+  updateProctorClient(
+    id: string,
+    updates: Partial<
+      Pick<
+        ProctorClient,
+        | 'organizationName'
+        | 'contactName'
+        | 'contactEmail'
+        | 'passwordHash'
+        | 'allowedCourseIds'
+        | 'isActive'
+        | 'notes'
+        | 'tokenVersion'
+        | 'lastLoginAt'
+      >
+    >
+  ): ProctorClient | undefined {
+    const existing = this.proctorClients.get(id);
+    if (!existing) return undefined;
+    const updated: ProctorClient = {
+      ...existing,
+      ...updates,
+      allowedCourseIds: updates.allowedCourseIds
+        ? Array.from(new Set(updates.allowedCourseIds.filter(Boolean)))
+        : existing.allowedCourseIds,
+      updatedAt: new Date().toISOString(),
+    };
+    this.proctorClients.set(id, updated);
+    this.persist();
+    return updated;
+  }
+
+  deleteProctorClient(id: string): boolean {
+    const existed = this.proctorClients.delete(id);
+    if (existed) {
+      this.persist();
+    }
+    return existed;
+  }
+
+  recordProctorAudit(entry: Omit<ProctorAuditLog, 'id' | 'timestamp'>): ProctorAuditLog {
+    const log: ProctorAuditLog = {
+      ...entry,
+      id: `paudit_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString(),
+    };
+    this.proctorAuditLogs.unshift(log);
+    if (this.proctorAuditLogs.length > 500) {
+      this.proctorAuditLogs = this.proctorAuditLogs.slice(0, 500);
+    }
+    this.persist();
+    return log;
+  }
+
+  getProctorAuditLogs(limit = 100): ProctorAuditLog[] {
+    return this.proctorAuditLogs.slice(0, limit);
+  }
 }
 
 // Global database instance singleton
@@ -1550,6 +1737,15 @@ function getDatabaseInstance(): PersistentDatabase {
     }
     if (!globalForDb.dbInstance.proctoringSessions) {
       globalForDb.dbInstance.proctoringSessions = new Map();
+    }
+    if (!globalForDb.dbInstance.proctorAdmins) {
+      globalForDb.dbInstance.proctorAdmins = new Map();
+    }
+    if (!globalForDb.dbInstance.proctorClients) {
+      globalForDb.dbInstance.proctorClients = new Map();
+    }
+    if (!globalForDb.dbInstance.proctorAuditLogs) {
+      globalForDb.dbInstance.proctorAuditLogs = [];
     }
     if (globalForDb.dbInstance.communityPosts.size === 0) {
       (globalForDb.dbInstance as any).seedInitialCommunity();

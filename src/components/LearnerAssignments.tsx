@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Assignment, Course } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -20,10 +20,17 @@ export default function LearnerAssignments({
 }: LearnerAssignmentsProps) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const fetchSeqRef = useRef(0);
 
   useEffect(() => {
+    const seq = ++fetchSeqRef.current;
+    const controller = new AbortController();
+    setAssignments([]);
     setIsLoading(true);
-    fetch(`/compiler/api/assignments?courseId=${course.id}`, {
+
+    fetch(`/compiler/api/assignments?courseId=${encodeURIComponent(course.id)}`, {
+      cache: 'no-store',
+      signal: controller.signal,
       headers: {
         'x-user-id': learnerId,
         'x-user-role': 'LEARNER'
@@ -34,12 +41,25 @@ export default function LearnerAssignments({
         return res.json();
       })
       .then(data => {
+        if (seq !== fetchSeqRef.current) return;
         if (Array.isArray(data)) {
-          setAssignments(data);
+          const sorted = [...data].sort(
+            (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+          );
+          setAssignments(sorted);
         }
       })
-      .catch(err => console.error('Failed to load your assessments:', err))
-      .finally(() => setIsLoading(false));
+      .catch(err => {
+        if (seq !== fetchSeqRef.current || err?.name === 'AbortError') return;
+        console.error('Failed to load your assessments:', err);
+      })
+      .finally(() => {
+        if (seq === fetchSeqRef.current) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => controller.abort();
   }, [course.id, learnerId]);
 
   return (

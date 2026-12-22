@@ -1,34 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { requireAuth, getAuthenticatedUser } from '@/lib/auth';
-import { verifyProctorToken } from '@/lib/proctor-auth';
+import { requireAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import {
+  authorizeProctorViewer,
+  getRequestIp,
+  isViewerAllowedForCourse,
+  RawSessionEvent,
+  resolveSessionIdentity,
+  sanitizeSessionId,
+  StoredSessionLike,
+} from '@/lib/proctor-scope';
+import {
   Assignment,
-  ProctoringEvent,
-  ProctoringSession,
   PROCTORING_LIFECYCLE_EVENTS,
   PROCTORING_SOFT_ATTENTION_EVENTS,
 } from '@/types';
 
 const RECORDINGS_DIR = path.resolve(process.cwd(), 'data', 'proctoring', 'recordings');
-
-interface RawSessionEvent {
-  eventType?: string;
-  type?: string;
-  timestamp?: string;
-  createdAt?: string;
-  notes?: string;
-  details?: string;
-  severity?: string;
-}
-
-type StoredSessionLike = Partial<ProctoringSession> & {
-  startTime?: string;
-  violations?: RawSessionEvent[];
-  events?: Array<ProctoringEvent | RawSessionEvent>;
-};
 
 interface RecordingEntry {
   sessionId: string;
@@ -42,6 +32,7 @@ interface RecordingEntry {
   learnerEmail?: string;
   assignmentId: string;
   assignmentTitle: string;
+  courseId?: string;
   courseTitle?: string;
   startTime: string;
   submissionStatus?: string;
@@ -75,6 +66,7 @@ interface AssessmentLearnerRow {
 interface AssessmentSummary {
   assignmentId: string;
   assignmentTitle: string;
+  courseId?: string;
   courseTitle?: string;
   maxPoints?: number;
   dueDate?: string;
@@ -85,63 +77,6 @@ interface AssessmentSummary {
   videoFilesCount: number;
   totalVideoBytes: number;
   learners: AssessmentLearnerRow[];
-}
-
-function authorizeInstructor(req: NextRequest): NextResponse | null {
-  const portalUser = verifyProctorToken(req);
-  if (portalUser) return null;
-
-  const user = getAuthenticatedUser(req);
-  if (!user) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
-  if (user.role !== 'FACULTY' && user.role !== 'ADMIN') {
-    return NextResponse.json({ error: 'Forbidden: Instructor access required' }, { status: 403 });
-  }
-  return null;
-}
-
-function sanitizeSessionId(raw: string): string {
-  return raw.replace(/[^a-zA-Z0-9_-]/g, '');
-}
-
-function resolveSessionIdentity(sessionId: string): {
-  matchedSession?: StoredSessionLike;
-  assignmentId: string;
-  learnerId: string;
-} {
-  const matchedSession: StoredSessionLike | undefined =
-    db.proctoringSessions.get(sessionId) ||
-    Array.from(db.proctoringSessions.values()).find(
-      (s) =>
-        `proc_${s.assignmentId}_${s.learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_') === sessionId
-    );
-
-  if (matchedSession) {
-    return {
-      matchedSession,
-      assignmentId: matchedSession.assignmentId || 'Unknown',
-      learnerId: matchedSession.learnerId || 'Unknown',
-    };
-  }
-
-  // Match longest known assignment ID prefix in case assignmentId contains extra underscores
-  const knownAssignments = Array.from(db.assignments.keys()).sort((a, b) => b.length - a.length);
-  for (const asgId of knownAssignments) {
-    const safePrefix = `proc_${asgId}_`.replace(/[^a-zA-Z0-9_-]/g, '_');
-    if (sessionId.startsWith(safePrefix)) {
-      return {
-        assignmentId: asgId,
-        learnerId: sessionId.slice(safePrefix.length) || 'Unknown',
-      };
-    }
-  }
-
-  const fallbackParts = sessionId.match(/^proc_(asg_[^_]+_[^_]+)_(.+)$/);
-  return {
-    assignmentId: fallbackParts?.[1] || 'Unknown',
-    learnerId: fallbackParts?.[2] || 'Unknown',
-  };
 }
 
 function resolveLearnerUser(learnerId: string) {
@@ -207,10 +142,48 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const authError = authorizeInstructor(req);
-  if (authError) return authError;
+  const viewer = authorizeProctorViewer(req);
+  if (viewer instanceof NextResponse) return viewer;
 
   try {
+    // Master Admin can optionally filter by a specific college/client or demo-only courses.
+    // Non-Super-Admin callers NEVER control scope via query parameters (OWASP A01).
+    const requestedScope =
+      viewer.kind === 'SUPER_ADMIN'
+        ? req.nextUrl.searchParams.get('clientId')?.trim() || 'ALL'
+        : 'SELF';
+
+    const allClients = viewer.kind === 'SUPER_ADMIN' ? db.getProctorClients() : [];
+    const assignedCourseIdsAcrossAllClients = new Set<string>();
+    for (const c of allClients) {
+      for (const cid of c.allowedCourseIds) {
+        assignedCourseIdsAcrossAllClients.add(cid);
+      }
+    }
+
+    const selectedFilterClient =
+      viewer.kind === 'SUPER_ADMIN' && requestedScope !== 'ALL' && requestedScope !== 'DEMO_ONLY'
+        ? allClients.find((c) => c.id === requestedScope)
+        : undefined;
+    const filterCourseSet = selectedFilterClient
+      ? new Set(selectedFilterClient.allowedCourseIds)
+      : null;
+
+    const isCourseVisible = (courseId?: string): boolean => {
+      if (!isViewerAllowedForCourse(viewer, courseId)) {
+        return false;
+      }
+      if (viewer.kind === 'SUPER_ADMIN') {
+        if (requestedScope === 'DEMO_ONLY') {
+          return !courseId || !assignedCourseIdsAcrossAllClients.has(courseId);
+        }
+        if (filterCourseSet) {
+          return Boolean(courseId && filterCourseSet.has(courseId));
+        }
+      }
+      return true;
+    };
+
     const files = fs.existsSync(RECORDINGS_DIR)
       ? fs.readdirSync(RECORDINGS_DIR).filter((f) => f.endsWith('.webm'))
       : [];
@@ -220,14 +193,22 @@ export async function GET(req: NextRequest) {
       sessionId: string,
       fallbackTime: string,
       session?: StoredSessionLike
-    ): RecordingEntry => {
+    ): RecordingEntry | null => {
       const resolved = resolveSessionIdentity(sessionId);
       const resolvedAssignmentId = session?.assignmentId || resolved.assignmentId;
       const resolvedLearnerId = session?.learnerId || resolved.learnerId;
-      const learner = resolveLearnerUser(resolvedLearnerId);
       const assignment =
-        resolvedAssignmentId !== 'Unknown' ? db.getAssignmentById(resolvedAssignmentId) : undefined;
-      const course = assignment?.courseId ? db.getCourseById(assignment.courseId) : undefined;
+        resolvedAssignmentId !== 'Unknown'
+          ? db.getAssignmentById(resolvedAssignmentId)
+          : resolved.assignment;
+      const courseId = assignment?.courseId || resolved.courseId;
+
+      if (!isCourseVisible(courseId)) {
+        return null;
+      }
+
+      const course = courseId ? db.getCourseById(courseId) : resolved.course;
+      const learner = resolveLearnerUser(resolvedLearnerId);
 
       const learnerIdsToMatch = new Set<string>([resolvedLearnerId]);
       if (learner?.id) learnerIdsToMatch.add(learner.id);
@@ -274,6 +255,7 @@ export async function GET(req: NextRequest) {
         learnerEmail: learner?.email || learnerRecord?.learner?.email,
         assignmentId: resolvedAssignmentId,
         assignmentTitle: assignment?.title || resolvedAssignmentId,
+        courseId,
         courseTitle: course?.title,
         startTime: session?.startedAt || session?.startTime || fallbackTime,
         submissionStatus: learnerRecord?.status || (latestSub ? 'SUBMITTED' : session?.status),
@@ -292,13 +274,18 @@ export async function GET(req: NextRequest) {
       const match = file.match(/^(.+)_(webcam|screen)\.webm$/);
       if (!match) continue;
       const [, sessionId, kind] = match;
-      const fullPath = path.join(RECORDINGS_DIR, file);
+      const fullPath = path.resolve(RECORDINGS_DIR, file);
+      if (!fullPath.startsWith(RECORDINGS_DIR + path.sep)) continue;
       const stat = fs.statSync(fullPath);
 
       const identity = resolveSessionIdentity(sessionId);
       const existing =
         sessionMap.get(sessionId) ||
         enrichSession(sessionId, stat.mtime.toISOString(), identity.matchedSession);
+
+      if (!existing) {
+        continue;
+      }
 
       if (kind === 'webcam') {
         existing.webcamFile = file;
@@ -313,12 +300,15 @@ export async function GET(req: NextRequest) {
       sessionMap.set(sessionId, existing);
     }
 
-    // Include proctoring sessions from DB even if video chunks weren't saved or were cleared from disk
+    // Include proctoring sessions from DB for authorized courses even if video chunks were cleared
     for (const [sid, sess] of db.proctoringSessions.entries()) {
       const sTyped: StoredSessionLike = sess;
       const mappedId = `proc_${sTyped.assignmentId}_${sTyped.learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
       if (!sessionMap.has(mappedId) && !sessionMap.has(sid)) {
-        sessionMap.set(mappedId, enrichSession(mappedId, sTyped.startedAt || new Date().toISOString(), sTyped));
+        const enriched = enrichSession(mappedId, sTyped.startedAt || new Date().toISOString(), sTyped);
+        if (enriched) {
+          sessionMap.set(mappedId, enriched);
+        }
       }
     }
 
@@ -326,12 +316,12 @@ export async function GET(req: NextRequest) {
       (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     );
 
-    // Build per-assessment summary (how many learners wrote, scores, and video storage size)
     const assignmentIds = new Set<string>();
     for (const rec of recordings) {
       assignmentIds.add(rec.assignmentId);
     }
     for (const asg of db.assignments.values()) {
+      if (!isCourseVisible(asg.courseId)) continue;
       const populated = db.getAssignmentById(asg.id);
       const hasActivity = populated?.learners?.some((l) => l.status !== 'ASSIGNED');
       if (hasActivity) {
@@ -345,13 +335,14 @@ export async function GET(req: NextRequest) {
 
     for (const asgId of assignmentIds) {
       const asg: Assignment | undefined = asgId !== 'Unknown' ? db.getAssignmentById(asgId) : undefined;
+      if (!isCourseVisible(asg?.courseId)) continue;
+
       const course = asg?.courseId ? db.getCourseById(asg.courseId) : undefined;
       const asgRecordings = recordings.filter((r) => r.assignmentId === asgId);
       const limit = asg?.proctoringConfig?.violationLimit || asgRecordings[0]?.violationLimit || 3;
 
       const learnerRowsMap = new Map<string, AssessmentLearnerRow>();
 
-      // Add learners from assignment roster who wrote / started / submitted
       for (const al of asg?.learners || []) {
         const user = resolveLearnerUser(al.learnerId);
         const latestSub = Array.from(db.submissions.values())
@@ -377,7 +368,6 @@ export async function GET(req: NextRequest) {
         });
       }
 
-      // Merge recorded proctoring sessions
       for (const rec of asgRecordings) {
         const existingRow = learnerRowsMap.get(rec.learnerId);
         const videoBytes = rec.screenSize + rec.webcamSize;
@@ -443,6 +433,7 @@ export async function GET(req: NextRequest) {
       assessments.push({
         assignmentId: asgId,
         assignmentTitle: asg?.title || asgRecordings[0]?.assignmentTitle || asgId,
+        courseId: asg?.courseId,
         courseTitle: course?.title || asgRecordings[0]?.courseTitle,
         maxPoints: asg?.maxPoints,
         dueDate: asg?.dueDate ? String(asg.dueDate) : undefined,
@@ -461,14 +452,45 @@ export async function GET(req: NextRequest) {
       return b.attemptedCount - a.attemptedCount;
     });
 
-    return NextResponse.json({
-      recordings,
-      assessments,
-      storageStats: {
-        totalFiles: totalServerVideoFiles,
-        totalBytes: totalServerVideoBytes,
+    const assignedCourses = !viewer.unrestricted
+      ? Array.from(viewer.allowedCourseIds)
+          .map((cid) => db.getCourseById(cid))
+          .filter(Boolean)
+          .map((c) => ({ id: c!.id, title: c!.title, code: c!.code }))
+      : undefined;
+
+    const filterClients =
+      viewer.kind === 'SUPER_ADMIN'
+        ? allClients.map((c) => ({
+            id: c.id,
+            organizationName: c.organizationName,
+            isActive: c.isActive,
+            courseCount: c.allowedCourseIds.length,
+          }))
+        : undefined;
+
+    return NextResponse.json(
+      {
+        recordings,
+        assessments,
+        storageStats: {
+          totalFiles: totalServerVideoFiles,
+          totalBytes: totalServerVideoBytes,
+        },
+        viewer: {
+          role: viewer.kind,
+          username: viewer.actor,
+          organizationName: viewer.organizationName,
+          clientId: viewer.clientId,
+          canDelete: viewer.canDelete,
+          canManageClients: viewer.canManageClients,
+          assignedCourses,
+          filterClients,
+          activeScope: requestedScope,
+        },
       },
-    });
+      { headers: { 'Cache-Control': 'no-store, private' } }
+    );
   } catch (err) {
     console.error('[Proctoring Recordings List] Error:', err);
     return NextResponse.json({ error: 'Failed to list recordings' }, { status: 500 });
@@ -476,8 +498,26 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const authError = authorizeInstructor(req);
-  if (authError) return authError;
+  const viewer = authorizeProctorViewer(req);
+  if (viewer instanceof NextResponse) return viewer;
+
+  const ip = getRequestIp(req);
+
+  // OWASP A01: Strictly Master Admin only — Read-Only clients & faculty can NEVER delete server videos
+  if (!viewer.canDelete || viewer.kind !== 'SUPER_ADMIN') {
+    db.recordProctorAudit({
+      actor: viewer.actor,
+      actorRole: viewer.kind === 'CLIENT_PROCTOR' ? 'CLIENT_PROCTOR' : 'FACULTY',
+      clientId: viewer.clientId,
+      action: 'UNAUTHORIZED_ACCESS',
+      details: `${viewer.organizationName} attempted to delete recordings without permission`,
+      ip,
+    });
+    return NextResponse.json(
+      { error: 'Forbidden: Read-only account — only Master Admin can delete server videos.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store, private' } }
+    );
+  }
 
   try {
     const body = await req.json().catch(() => ({}));
@@ -498,7 +538,15 @@ export async function DELETE(req: NextRequest) {
         kind === 'all'
           ? [`${sessionId}_screen.webm`, `${sessionId}_webcam.webm`]
           : [`${sessionId}_${kind}.webm`];
-      return NextResponse.json({ ok: true, ...deleteRecordingFiles(targets) });
+      const result = deleteRecordingFiles(targets);
+      db.recordProctorAudit({
+        actor: viewer.actor,
+        actorRole: 'SUPER_ADMIN',
+        action: 'VIDEOS_DELETED',
+        details: `Deleted ${result.deletedFiles} file(s) for session ${sessionId} (${result.freedBytes} bytes freed)`,
+        ip,
+      });
+      return NextResponse.json({ ok: true, ...result });
     }
 
     const allFiles = fs.readdirSync(RECORDINGS_DIR).filter((f) => f.endsWith('.webm'));
@@ -512,11 +560,27 @@ export async function DELETE(req: NextRequest) {
         if (!match) return false;
         return resolveSessionIdentity(match[1]).assignmentId === assignmentId;
       });
-      return NextResponse.json({ ok: true, ...deleteRecordingFiles(targets) });
+      const result = deleteRecordingFiles(targets);
+      db.recordProctorAudit({
+        actor: viewer.actor,
+        actorRole: 'SUPER_ADMIN',
+        action: 'VIDEOS_DELETED',
+        details: `Deleted ${result.deletedFiles} file(s) for assessment ${assignmentId} (${result.freedBytes} bytes freed)`,
+        ip,
+      });
+      return NextResponse.json({ ok: true, ...result });
     }
 
     if (mode === 'all') {
-      return NextResponse.json({ ok: true, ...deleteRecordingFiles(allFiles) });
+      const result = deleteRecordingFiles(allFiles);
+      db.recordProctorAudit({
+        actor: viewer.actor,
+        actorRole: 'SUPER_ADMIN',
+        action: 'VIDEOS_DELETED',
+        details: `Cleared all ${result.deletedFiles} server video file(s) (${result.freedBytes} bytes freed)`,
+        ip,
+      });
+      return NextResponse.json({ ok: true, ...result });
     }
 
     return NextResponse.json({ error: 'Invalid delete mode' }, { status: 400 });

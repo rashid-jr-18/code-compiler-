@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth, requireRole } from '@/lib/auth';
+import { noStoreJson } from '@/lib/no-store';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request);
@@ -38,7 +42,7 @@ export async function GET(request: NextRequest) {
     if (container) {
       const childAssessments = db.getAssignmentsByContainer(container.id);
       const allCourseContainers = courseId ? db.getContainersByCourse(courseId) : [container];
-      return NextResponse.json({
+      return noStoreJson({
         container,
         assessmentCount: childAssessments.length,
         allContainers: allCourseContainers
@@ -69,7 +73,7 @@ export async function GET(request: NextRequest) {
     assessmentCount: db.getAssignmentsByContainer(c.id).length
   }));
 
-  return NextResponse.json(enriched);
+  return noStoreJson(enriched);
 }
 
 export async function POST(request: NextRequest) {

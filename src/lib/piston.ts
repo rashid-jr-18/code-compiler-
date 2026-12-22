@@ -9,6 +9,18 @@ import {
 
 export const PISTON_DEFAULT_URL = process.env.PISTON_API_URL || 'http://localhost:2000/api/v2';
 
+const JVM_MANIFEST_WARNING_RE =
+  /^(?:[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}\s+\d{1,2}:\d{2}:\d{2}\s+(?:AM|PM)\s+java\.util\.jar\.Attributes\s+read[\r\n]+)?WARNING:\s+Duplicate name in Manifest:[\s\S]{0,120}?Main-Class\.?(?:[\r\n]+Ensure that the manifest[\s\S]{0,400}?MANIFEST\.MF entry in the jar[\r\n\s]+file\.)?[\r\n]*/gim;
+
+/**
+ * Removes non-fatal JVM jar manifest duplicate-attribute warnings emitted by Piston's Scala runtime
+ * so real compiler/runtime messages aren't obscured or misclassified as compilation failures.
+ */
+export function stripNonFatalPistonWarnings(output?: string | null): string {
+  if (!output) return '';
+  return output.replace(JVM_MANIFEST_WARNING_RE, '').trim();
+}
+
 /**
  * Ensures Erlang code written with -export([start/0]) or main/0 works under Piston's escript runner
  * (which invokes Module:main/1). Preserves original line numbers.
@@ -212,10 +224,11 @@ export async function executeWithPiston(
       };
     });
 
-    // Check compilation status
+    // Check compilation status (ignore harmless warnings when compile.code === 0)
     if (data.compile && data.compile.code !== 0) {
-      const compileErr =
+      const rawCompileErr =
         data.compile.stderr || data.compile.output || data.compile.message || 'Compilation failed';
+      const compileErr = stripNonFatalPistonWarnings(rawCompileErr) || rawCompileErr;
       return {
         stdout: null,
         stderr: compileErr,
@@ -240,15 +253,18 @@ export async function executeWithPiston(
       statusDesc = 'Runtime Error (NZEC)';
     }
 
+    const cleanedStderr = stripNonFatalPistonWarnings(run.stderr);
+    const cleanedMessage = stripNonFatalPistonWarnings(run.message);
+    const cleanedOutput = stripNonFatalPistonWarnings(run.output);
     const fallbackErrorText =
       statusId !== 3
-        ? run.stderr || run.message || run.output || run.stdout || `${statusDesc} (exit code ${run.code ?? 'non-zero'})`
-        : run.stderr || null;
+        ? cleanedStderr || cleanedMessage || cleanedOutput || run.stdout || `${statusDesc} (exit code ${run.code ?? 'non-zero'})`
+        : cleanedStderr || null;
 
     return {
       stdout: run.stdout || null,
       stderr: fallbackErrorText,
-      compile_output: data.compile?.output || null,
+      compile_output: null,
       status: { id: statusId, description: statusDesc },
       time: executionTime,
       memory: 0,

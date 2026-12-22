@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth, requireRole } from '@/lib/auth';
+import { noStoreJson } from '@/lib/no-store';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request);
@@ -11,7 +15,7 @@ export async function GET(request: NextRequest) {
 
   // Admin can see all courses
   if (user.role === 'ADMIN') {
-    return NextResponse.json(allCourses);
+    return noStoreJson(allCourses);
   }
 
   // Faculty and Learner see only courses they are members of
@@ -20,7 +24,7 @@ export async function GET(request: NextRequest) {
     return members.some(m => m.userId === user.id);
   });
 
-  return NextResponse.json(memberCourses);
+  return noStoreJson(memberCourses);
 }
 
 export async function POST(request: NextRequest) {

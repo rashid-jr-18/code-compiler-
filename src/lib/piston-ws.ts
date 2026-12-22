@@ -1,7 +1,12 @@
 import net from 'net';
 import tls from 'tls';
 import crypto from 'crypto';
-import { PISTON_DEFAULT_URL, prepareErlangSource, resolveLanguage } from '@/lib/piston';
+import {
+  PISTON_DEFAULT_URL,
+  prepareErlangSource,
+  resolveLanguage,
+  stripNonFatalPistonWarnings,
+} from '@/lib/piston';
 import type { PistonFile } from '@/types';
 
 export interface InteractiveChunk {
@@ -14,6 +19,7 @@ export interface InteractiveSessionState {
   id: string;
   stage: 'connecting' | 'compile' | 'run' | 'done' | 'error';
   done: boolean;
+  compileExitCode: number | null;
   exitCode: number | null;
   signal: string | null;
   errorMessage: string | null;
@@ -112,12 +118,15 @@ export function prepareInteractiveFiles(
 
   if (language === 'scala') {
     const flushSnippet =
-      'java.lang.System.setOut(new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true) { override def write(b: Int): Unit = { super.write(b); flush() }; override def write(b: Array[Byte], o: Int, l: Int): Unit = { super.write(b, o, l); flush() } }); ';
-    const mainDefPattern = /(\bdef\s+main\s*\([^)]*\)\s*(?::\s*Unit\s*=\s*)?\{)/;
+      '{ val _pistonOut = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true) { override def write(b: Int): Unit = { super.write(b); flush() }; override def write(b: Array[Byte], o: Int, l: Int): Unit = { super.write(b, o, l); flush() } }; java.lang.System.setOut(_pistonOut); scala.Console.setOut(_pistonOut) }; ';
+    const mainDefPattern = /(\bdef\s+main\s*\([^)]*\)\s*(?::\s*Unit\s*)?=\s*\{)/;
+    const atMainPattern = /(@main\s+def\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)\s*(?::\s*Unit\s*)?=\s*\{)/;
     const appObjPattern = /(\bobject\s+[A-Za-z_][A-Za-z0-9_]*\s+extends\s+App\s*\{)/;
     let patched = sourceCode;
     if (mainDefPattern.test(sourceCode)) {
       patched = sourceCode.replace(mainDefPattern, `$1 ${flushSnippet}`);
+    } else if (atMainPattern.test(sourceCode)) {
+      patched = sourceCode.replace(atMainPattern, `$1 ${flushSnippet}`);
     } else if (appObjPattern.test(sourceCode)) {
       patched = sourceCode.replace(appObjPattern, `$1 ${flushSnippet}`);
     }
@@ -367,6 +376,7 @@ export function startInteractiveSession(
     id: sessionId,
     stage: 'connecting',
     done: false,
+    compileExitCode: null,
     exitCode: null,
     signal: null,
     errorMessage: null,
@@ -410,7 +420,13 @@ export function startInteractiveSession(
 
   const pushChunk = (stream: InteractiveChunk['stream'], data: string) => {
     if (!data) return;
-    sess.chunks.push({ seq: sess.chunks.length, stream, data });
+    let text = data;
+    if (stream === 'compile' || stream === 'stderr') {
+      const cleaned = stripNonFatalPistonWarnings(text);
+      if (!cleaned) return;
+      text = text.includes('\n') && !cleaned.endsWith('\n') ? `${cleaned}\n` : cleaned;
+    }
+    sess.chunks.push({ seq: sess.chunks.length, stream, data: text });
     notifyWaiters(sess);
   };
 
@@ -450,11 +466,14 @@ export function startInteractiveSession(
     }
 
     if (msg.type === 'exit') {
-      if (msg.stage === 'compile' && msg.code !== 0) {
-        sess.exitCode = msg.code ?? 1;
-        sess.signal = msg.signal ?? null;
-        sess.done = true;
-        sess.stage = 'done';
+      if (msg.stage === 'compile') {
+        sess.compileExitCode = msg.code ?? 0;
+        if (sess.compileExitCode !== 0) {
+          sess.exitCode = sess.compileExitCode;
+          sess.signal = msg.signal ?? null;
+          sess.done = true;
+          sess.stage = 'done';
+        }
         notifyWaiters(sess);
         return;
       }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Video,
   Monitor,
@@ -22,8 +22,11 @@ import {
   HardDrive,
   Award,
   X,
+  Building2,
+  Shield,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import ProctorClientsModal from '@/components/ProctorClientsModal';
 
 interface RecordingViolation {
   type: string;
@@ -93,6 +96,18 @@ interface StorageStats {
   totalBytes: number;
 }
 
+interface ViewerMetadata {
+  role: 'SUPER_ADMIN' | 'CLIENT_PROCTOR' | 'LTI_ADMIN' | 'LTI_FACULTY';
+  username: string;
+  organizationName: string;
+  clientId?: string;
+  canDelete: boolean;
+  canManageClients: boolean;
+  assignedCourses?: Array<{ id: string; title: string; code?: string }>;
+  filterClients?: Array<{ id: string; organizationName: string; isActive: boolean; courseCount: number }>;
+  activeScope?: string;
+}
+
 interface DeleteTarget {
   mode: 'session' | 'file' | 'assignment' | 'all';
   sessionId?: string;
@@ -150,6 +165,9 @@ export default function ProctoringRecordingsPage() {
   const [recordings, setRecordings] = useState<RecordingSession[]>([]);
   const [assessments, setAssessments] = useState<AssessmentSummary[]>([]);
   const [storageStats, setStorageStats] = useState<StorageStats>({ totalFiles: 0, totalBytes: 0 });
+  const [viewer, setViewer] = useState<ViewerMetadata | null>(null);
+  const [scopeClientId, setScopeClientId] = useState<string>('ALL');
+  const [isClientsModalOpen, setIsClientsModalOpen] = useState(false);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>('ALL');
   const [assessmentTab, setAssessmentTab] = useState<AssessmentViewTab>('REVIEW');
   const [selected, setSelected] = useState<RecordingSession | null>(null);
@@ -161,8 +179,11 @@ export default function ProctoringRecordingsPage() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
+  const [needsInitialSetup, setNeedsInitialSetup] = useState(false);
+  const [setupName, setSetupName] = useState('Master Admin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -170,13 +191,20 @@ export default function ProctoringRecordingsPage() {
   const screenVideoRef = useRef<HTMLVideoElement>(null);
   const webcamVideoRef = useRef<HTMLVideoElement>(null);
 
-  const fetchRecordings = async () => {
+  const fetchRecordings = useCallback(async (overrideScope?: string) => {
     setLoading(true);
     setError('');
+    const effectiveScope = overrideScope ?? scopeClientId;
     try {
-      const res = await fetch('/compiler/api/proctoring/recording');
+      const qs = effectiveScope && effectiveScope !== 'ALL' ? `?clientId=${encodeURIComponent(effectiveScope)}` : '';
+      const res = await fetch(`/compiler/api/proctoring/recording${qs}`, { cache: 'no-store' });
       if (res.status === 401 || res.status === 403) {
+        const authStatus = await fetch('/compiler/api/proctoring/auth', { cache: 'no-store' })
+          .then((r) => r.json().catch(() => ({})))
+          .catch(() => ({}));
+        setNeedsInitialSetup(Boolean(authStatus.needsSetup));
         setNeedsLogin(true);
+        setViewer(null);
         setLoading(false);
         return;
       }
@@ -191,12 +219,15 @@ export default function ProctoringRecordingsPage() {
       setRecordings(list);
       setAssessments(asgList);
       setStorageStats(data.storageStats || { totalFiles: 0, totalBytes: 0 });
+      setViewer(data.viewer || null);
       setSelectedAssignmentId((prev) =>
         prev !== 'ALL' && !asgList.some((a) => a.assignmentId === prev) ? 'ALL' : prev
       );
       if (list.length > 0) {
         setSelected((prev) =>
-          prev ? list.find((r) => r.sessionId === prev.sessionId) || list[0] : list[0]
+          prev && list.some((r) => r.sessionId === prev.sessionId)
+            ? list.find((r) => r.sessionId === prev.sessionId) || list[0]
+            : list[0]
         );
       } else {
         setSelected(null);
@@ -206,7 +237,7 @@ export default function ProctoringRecordingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [scopeClientId]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,13 +251,50 @@ export default function ProctoringRecordingsPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data.needsSetup) setNeedsInitialSetup(true);
         throw new Error(data.error || 'Login failed');
       }
       setPassword('');
+      setNeedsInitialSetup(false);
       setNeedsLogin(false);
       await fetchRecordings();
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleInitialSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    if (password !== confirmPassword) {
+      setLoginError('Passwords do not match.');
+      return;
+    }
+    setIsLoggingIn(true);
+    try {
+      const res = await fetch('/compiler/api/proctoring/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'setup',
+          name: setupName,
+          username,
+          password,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to create initial Master Admin');
+      }
+      setPassword('');
+      setConfirmPassword('');
+      setNeedsInitialSetup(false);
+      setNeedsLogin(false);
+      await fetchRecordings();
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Setup failed');
     } finally {
       setIsLoggingIn(false);
     }
@@ -237,6 +305,9 @@ export default function ProctoringRecordingsPage() {
     setRecordings([]);
     setAssessments([]);
     setSelected(null);
+    setViewer(null);
+    setScopeClientId('ALL');
+    setIsClientsModalOpen(false);
     setNeedsLogin(true);
   };
 
@@ -278,7 +349,7 @@ export default function ProctoringRecordingsPage() {
 
   useEffect(() => {
     fetchRecordings();
-  }, []);
+  }, [fetchRecordings]);
 
   const applySpeed = (speed: number) => {
     setPlaybackRate(speed);
@@ -352,8 +423,14 @@ export default function ProctoringRecordingsPage() {
               <Lock size={20} />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-900">University Proctor Portal</h1>
-              <p className="text-xs text-slate-500">Sign in to review exam recordings &amp; violations</p>
+              <h1 className="text-lg font-bold text-slate-900">
+                {needsInitialSetup ? 'Set Up Master Proctor Admin' : 'University Proctor Portal'}
+              </h1>
+              <p className="text-xs text-slate-500">
+                {needsInitialSetup
+                  ? 'No portal admin is stored in the database yet. Create your Master Admin login below.'
+                  : 'Sign in to review exam recordings & violations'}
+              </p>
             </div>
           </div>
 
@@ -364,41 +441,116 @@ export default function ProctoringRecordingsPage() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
-              <input
-                type="text"
-                required
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Enter instructor/admin username"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+          {needsInitialSetup ? (
+            <form onSubmit={handleInitialSetup} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Admin Display Name</label>
+                <input
+                  type="text"
+                  required
+                  value={setupName}
+                  onChange={(e) => setSetupName(e.target.value)}
+                  placeholder="e.g., Master Admin"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Master Username</label>
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="e.g., proctor_admin"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
 
-            <Button
-              type="submit"
-              disabled={isLoggingIn}
-              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 text-sm cursor-pointer"
-            >
-              {isLoggingIn ? 'Signing in...' : 'Sign In'}
-            </Button>
-          </form>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password (min 8 chars)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Use letters + numbers or symbols"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter password"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                disabled={isLoggingIn}
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 text-sm cursor-pointer"
+              >
+                {isLoggingIn ? 'Creating Admin...' : 'Save Master Admin to DB & Sign In'}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNeedsInitialSetup(false);
+                  setLoginError('');
+                }}
+                className="w-full text-center text-[11px] font-medium text-slate-500 hover:text-indigo-600 cursor-pointer"
+              >
+                Already have a college or existing login? Switch to Sign In
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter proctor admin or college username"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                disabled={isLoggingIn}
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 text-sm cursor-pointer"
+              >
+                {isLoggingIn ? 'Signing in...' : 'Sign In'}
+              </Button>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -422,21 +574,70 @@ export default function ProctoringRecordingsPage() {
               <Video size={20} />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-900">Instructor Proctoring Recordings</h1>
-              <p className="text-xs text-slate-500">
-                Browse assessments, student scores, violations &amp; manage server video storage
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-bold text-slate-900">Instructor Proctoring Recordings</h1>
+                {viewer && (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                      viewer.canManageClients
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                        : 'bg-slate-100 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    {viewer.canManageClients ? <Shield size={11} /> : <Lock size={11} />}
+                    {viewer.canManageClients
+                      ? 'Master Admin (All Colleges)'
+                      : `${viewer.organizationName} • Read-Only`}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {viewer?.canManageClients
+                  ? 'Manage university access, review all client & demo recordings, and free server video storage'
+                  : 'Review exam screen/webcam recordings, student scores, and violation timelines for your assigned courses'}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Master Admin College/Demo Filter & Client Manager */}
+            {viewer?.canManageClients && (
+              <>
+                <select
+                  value={scopeClientId}
+                  onChange={(e) => setScopeClientId(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  title="Filter recordings by College/Client or Demo courses"
+                >
+                  <option value="ALL">All Colleges &amp; Demo</option>
+                  <option value="DEMO_ONLY">Demo / Private Courses Only</option>
+                  {(viewer.filterClients || []).map((fc) => (
+                    <option key={fc.id} value={fc.id}>
+                      {fc.organizationName} ({fc.courseCount} course{fc.courseCount === 1 ? '' : 's'}
+                      {!fc.isActive ? ' • Suspended' : ''})
+                    </option>
+                  ))}
+                </select>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setIsClientsModalOpen(true)}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5 cursor-pointer"
+                >
+                  <Building2 size={13} />
+                  Manage Clients &amp; Admins ({viewer.filterClients?.length || 0})
+                </Button>
+              </>
+            )}
+
             {/* Server Storage Pill */}
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-700">
               <HardDrive size={13} className="text-slate-500" />
               <span>
-                Server Videos: <strong>{storageStats.totalFiles}</strong> ({formatBytes(storageStats.totalBytes)})
+                {viewer?.canDelete ? 'Server Videos:' : 'Assigned Videos:'} <strong>{storageStats.totalFiles}</strong> ({formatBytes(storageStats.totalBytes)})
               </span>
-              {storageStats.totalFiles > 0 && (
+              {viewer?.canDelete && storageStats.totalFiles > 0 && (
                 <button
                   type="button"
                   onClick={() =>
@@ -467,7 +668,7 @@ export default function ProctoringRecordingsPage() {
               />
             </div>
             <Button
-              onClick={fetchRecordings}
+              onClick={() => fetchRecordings()}
               variant="outline"
               size="sm"
               className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs gap-1.5 cursor-pointer"
@@ -509,6 +710,28 @@ export default function ProctoringRecordingsPage() {
           <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-4 text-sm flex items-center gap-2">
             <AlertTriangle size={16} />
             <span>{error}</span>
+          </div>
+        )}
+
+        {/* Read-Only Client Assigned Courses Banner */}
+        {viewer && !viewer.canManageClients && viewer.assignedCourses && (
+          <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-semibold text-slate-700">Authorized Courses:</span>
+              {viewer.assignedCourses.length === 0 ? (
+                <span className="text-rose-600">No courses currently assigned. Contact administrator.</span>
+              ) : (
+                viewer.assignedCourses.map((c) => (
+                  <span
+                    key={c.id}
+                    className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium"
+                  >
+                    {c.title}
+                  </span>
+                ))
+              )}
+            </div>
+            <span className="text-[11px] text-slate-500">Read-Only Portal Session</span>
           </div>
         )}
 
@@ -636,7 +859,7 @@ export default function ProctoringRecordingsPage() {
                     </button>
                   </div>
 
-                  {selectedAssessment.videoFilesCount > 0 && (
+                  {viewer?.canDelete && selectedAssessment.videoFilesCount > 0 && (
                     <Button
                       type="button"
                       onClick={() =>
@@ -758,7 +981,7 @@ export default function ProctoringRecordingsPage() {
                                   Inspect
                                 </button>
                               )}
-                              {row.sessionId && row.videoBytes > 0 && (
+                              {viewer?.canDelete && row.sessionId && row.videoBytes > 0 && (
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -940,7 +1163,7 @@ export default function ProctoringRecordingsPage() {
                       </div>
 
                       <div className="flex items-center gap-2 flex-wrap">
-                        {(activeSession.screenFile || activeSession.webcamFile) && (
+                        {viewer?.canDelete && (activeSession.screenFile || activeSession.webcamFile) && (
                           <button
                             type="button"
                             onClick={() =>
@@ -1044,7 +1267,7 @@ export default function ProctoringRecordingsPage() {
                           <span className="text-[11px] text-slate-500">
                             {formatBytes(activeSession.screenSize)}
                           </span>
-                          {activeSession.screenFile && (
+                          {viewer?.canDelete && activeSession.screenFile && (
                             <button
                               type="button"
                               onClick={() =>
@@ -1093,7 +1316,7 @@ export default function ProctoringRecordingsPage() {
                           <span className="text-[11px] text-slate-500">
                             {formatBytes(activeSession.webcamSize)}
                           </span>
-                          {activeSession.webcamFile && (
+                          {viewer?.canDelete && activeSession.webcamFile && (
                             <button
                               type="button"
                               onClick={() =>
@@ -1256,8 +1479,8 @@ export default function ProctoringRecordingsPage() {
         )}
       </div>
 
-      {/* Delete Confirmation Modal */}
-      {deleteTarget && (
+      {/* Delete Confirmation Modal (Master Admin Only) */}
+      {viewer?.canDelete && deleteTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
           onClick={() => !isDeleting && setDeleteTarget(null)}
@@ -1315,6 +1538,16 @@ export default function ProctoringRecordingsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Master Admin College & Client Access Manager */}
+      {viewer?.canManageClients && (
+        <ProctorClientsModal
+          isOpen={isClientsModalOpen}
+          onClose={() => setIsClientsModalOpen(false)}
+          onFilterByClient={(cid) => setScopeClientId(cid)}
+          onClientsChanged={() => fetchRecordings()}
+        />
       )}
     </div>
   );

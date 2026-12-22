@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AssessmentContainer, Assignment, Course, Question, CourseMember } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,7 @@ import toast from 'react-hot-toast';
 interface ContainerManagerProps {
   container: AssessmentContainer;
   course: Course;
+  refreshTrigger?: number;
   onViewResults: (asg: Assignment) => void;
   onContainerUpdated?: () => void;
   onSetAssignment?: () => void;
@@ -35,12 +36,16 @@ interface ContainerManagerProps {
 export default function ContainerManager({
   container,
   course,
+  refreshTrigger = 0,
   onViewResults,
   onContainerUpdated,
   onSetAssignment
 }: ContainerManagerProps) {
   const [childAssessments, setChildAssessments] = useState<Assignment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const fetchSeqRef = useRef(0);
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const loadedContextKeyRef = useRef<string>('');
 
   // Modal States
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -64,36 +69,80 @@ export default function ContainerManager({
   const [questionSearch, setQuestionSearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch child assessments under this specific container
-  const fetchChildAssessments = async () => {
+  // Fetch child assessments under this specific container (no-store + sequence guard)
+  const fetchChildAssessments = useCallback(async (signal?: AbortSignal) => {
+    const contextKey = `${container.id}::${course.id}`;
+    if (loadedContextKeyRef.current !== contextKey) {
+      setChildAssessments([]);
+    }
     setIsLoading(true);
+    const seq = ++fetchSeqRef.current;
+
+    if (!signal) {
+      activeAbortRef.current?.abort();
+    }
+    const localController = signal ? null : new AbortController();
+    if (localController) {
+      activeAbortRef.current = localController;
+    }
+    const effectiveSignal = signal || localController!.signal;
+
     try {
-      const res = await fetch(`/compiler/api/assignments?containerId=${container.id}&courseId=${course.id}`, {
-        headers: { 'x-user-role': 'FACULTY' }
-      });
+      const res = await fetch(
+        `/compiler/api/assignments?containerId=${encodeURIComponent(container.id)}&courseId=${encodeURIComponent(course.id)}`,
+        {
+          cache: 'no-store',
+          signal: effectiveSignal,
+          headers: { 'x-user-role': 'FACULTY' }
+        }
+      );
       if (!res.ok) throw new Error(`HTTP error ${res.status}`);
       const data = await res.json();
+      if (seq !== fetchSeqRef.current) return;
       if (Array.isArray(data)) {
-        setChildAssessments(data);
+        const sorted = [...data].sort(
+          (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        );
+        loadedContextKeyRef.current = contextKey;
+        setChildAssessments(sorted);
       }
-    } catch (err) {
+    } catch (err: unknown) {
+      if (seq !== fetchSeqRef.current || (err instanceof Error && err.name === 'AbortError')) {
+        return;
+      }
       toast.error('Failed to load child assessments');
     } finally {
-      setIsLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [container.id, course.id]);
 
   useEffect(() => {
-    fetchChildAssessments();
+    const controller = new AbortController();
+    fetchChildAssessments(controller.signal);
 
-    // Fetch problem library questions for assessment creation
-    fetch('/compiler/api/questions', { headers: { 'x-user-role': 'FACULTY' } })
+    // Fetch fresh problem library questions for assessment creation
+    fetch('/compiler/api/questions', {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { 'x-user-role': 'FACULTY' }
+    })
       .then(r => r.json())
       .then(data => {
         if (Array.isArray(data)) setAvailableQuestions(data);
       })
-      .catch(err => console.error('Failed to load questions:', err));
-  }, [container.id, course.id]);
+      .catch(err => {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to load questions:', err);
+        }
+      });
+
+    return () => {
+      controller.abort();
+      activeAbortRef.current?.abort();
+    };
+  }, [fetchChildAssessments, refreshTrigger]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

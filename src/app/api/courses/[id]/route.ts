@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireCourseAccess } from '@/lib/auth';
+import { noStoreJson } from '@/lib/no-store';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function GET(
   request: NextRequest,
@@ -18,7 +22,7 @@ export async function GET(
   const members = db.getCourseMembers(id);
   const assignments = db.getAssignmentsByCourse(id);
 
-  return NextResponse.json({
+  return noStoreJson({
     ...course,
     members,
     assignments

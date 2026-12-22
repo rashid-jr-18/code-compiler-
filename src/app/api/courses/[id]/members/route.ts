@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireCourseAccess, requireRole } from '@/lib/auth';
 import { syncBrightspaceCourseClasslist } from '@/lib/brightspaceContent';
+import { noStoreJson } from '@/lib/no-store';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function GET(
   request: NextRequest,
@@ -26,7 +30,7 @@ export async function GET(
     }
   }
 
-  return NextResponse.json(members);
+  return noStoreJson(members);
 }
 
 export async function POST(

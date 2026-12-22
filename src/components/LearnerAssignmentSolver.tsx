@@ -386,21 +386,49 @@ SELECT * FROM table_name;
         const res = await fetch('/compiler/api/notebook/execute', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({
+            code,
+            stdin: sampleInput,
+            questionTitle: question?.title,
+            questionDescription: question?.description,
+            category: question?.category,
+            tags: question?.tags,
+            testCases: sampleCases.length > 0 ? sampleCases : undefined,
+          }),
         });
         const dsData = await res.json();
         if (!res.ok) throw new Error(dsData.error || dsData.stderr || 'Execution failed');
 
+        const mappedTestResults = Array.isArray(dsData.testResults)
+          ? dsData.testResults.map((tr: { testCaseId: string; passed: boolean; expectedOutput?: string; actualOutput?: string; error?: string; executionTime?: number }, idx: number) => ({
+              id: tr.testCaseId || sampleCases[idx]?.id || `tc_${idx + 1}`,
+              passed: Boolean(tr.passed),
+              input: sampleCases[idx]?.input || '',
+              expectedOutput: tr.expectedOutput || sampleCases[idx]?.expectedOutput || '',
+              actualOutput: tr.actualOutput || '',
+              error: tr.error,
+              time: tr.executionTime,
+            }))
+          : undefined;
+
+        const derivedStatus = dsData.overallStatus || (dsData.stderr ? 'Runtime Error' : 'Accepted');
         setRunOutput({
           stdout: dsData.stdout || '',
           stderr: dsData.stderr || '',
           images: Array.isArray(dsData.images) ? dsData.images : [],
-          status: dsData.stderr ? 'Error' : 'Accepted',
-          overallStatus: dsData.stderr ? 'Runtime Error' : 'Accepted',
+          status: dsData.stderr ? 'Error' : derivedStatus,
+          overallStatus: derivedStatus,
+          passedTests: dsData.passedTests,
+          totalTests: dsData.totalTests,
+          testResults: mappedTestResults,
         });
         setIsOutputDrawerOpen(true);
         if (dsData.stderr) {
           toast.error('Execution error', { id: toastId });
+        } else if (mappedTestResults && derivedStatus === 'Wrong Answer') {
+          toast.error(`Wrong Answer: ${dsData.passedTests || 0}/${dsData.totalTests || 0} sample cases passed`, { id: toastId });
+        } else if (mappedTestResults && derivedStatus === 'Accepted') {
+          toast.success(`All ${dsData.totalTests || 1} sample cases passed!`, { id: toastId });
         } else {
           toast.success('Data Science cell executed', { id: toastId });
         }
@@ -1263,10 +1291,34 @@ SELECT * FROM table_name;
                             }`}>
                               {curCase.actualOutput || (curCase.error ? curCase.error : '(no output produced)')}
                             </pre>
+                            {!curCase.passed && curCase.error && curCase.actualOutput && (
+                              <pre className="mt-1.5 p-2 rounded-lg border bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 whitespace-pre-wrap">
+                                {curCase.error}
+                              </pre>
+                            )}
                           </div>
                         </div>
                       );
                     })()}
+                    {runOutput?.images && runOutput.images.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Generated Chart(s)
+                        </div>
+                        {runOutput.images.map((imgSrc, idx) => (
+                          <div
+                            key={idx}
+                            className="bg-white rounded-lg border border-slate-200 dark:border-slate-700 p-2 flex justify-center"
+                          >
+                            <img
+                              src={imgSrc}
+                              alt={`Chart ${idx + 1}`}
+                              className="max-w-full max-h-72 object-contain rounded"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <>

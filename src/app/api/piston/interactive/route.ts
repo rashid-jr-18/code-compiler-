@@ -70,6 +70,7 @@ export async function GET(req: NextRequest) {
     sessionId: session.id,
     stage: session.stage,
     done: session.done,
+    compileExitCode: session.compileExitCode,
     exitCode: session.exitCode,
     signal: session.signal,
     errorMessage: session.errorMessage,

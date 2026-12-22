@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth, requireRole } from '@/lib/auth';
 import { createBrightspaceTopic } from '@/lib/brightspaceContent';
+import { noStoreJson } from '@/lib/no-store';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request);
@@ -21,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   // If user is Admin or Faculty: return assessments for this container/course directly
   if (user.role === 'ADMIN' || user.role === 'FACULTY') {
-    return NextResponse.json(assignments);
+    return noStoreJson(assignments);
   }
 
   // If user is a Learner: STRICT CONTAINER ISOLATION
@@ -41,7 +45,7 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  return NextResponse.json(learnerAssignments);
+  return noStoreJson(learnerAssignments);
 }
 
 export async function POST(request: NextRequest) {
@@ -131,7 +135,7 @@ export async function POST(request: NextRequest) {
       return null;
     });
 
-    return NextResponse.json({
+    return noStoreJson({
       ...assignment,
       quicklinkUrl: topicResult?.quicklinkUrl,
       brightspaceTopicCreated: topicResult?.success || false,

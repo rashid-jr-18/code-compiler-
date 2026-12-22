@@ -2013,5 +2013,22 @@
       "upvotes": [],
       "createdAt": "2026-09-24T10:13:03.223Z"
     }
+  ],
+  "proctorClients": [
+    {
+      "id": "pclient_srm_sikkim_01",
+      "organizationName": "SRM Sikkim",
+      "contactName": "SRM Sikkim Proctor",
+      "username": "srm_sikkim",
+      "passwordHash": "6ff83bf756120202190a18780a2e72f7:93ff4145c2e8abfa06235641d2db167f5b0e1e9eb053f655b1ae9eebf912944603b5f9309c8b7b31031520f9d67cb41f7d41a444ec1f1b3c3ee3d93d25ee33bb",
+      "allowedCourseIds": [
+        "crs_cs202"
+      ],
+      "isActive": true,
+      "notes": "Client 1 - SRM Sikkim (Read-Only Proctor Access)",
+      "tokenVersion": 1,
+      "createdAt": "2026-12-22T08:34:18.263Z",
+      "updatedAt": "2026-12-22T08:34:18.263Z"
+    }
   ]
 }

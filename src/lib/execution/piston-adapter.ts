@@ -44,7 +44,7 @@ export async function executeCode(
   let statusDescription: 'Accepted' | 'Wrong Answer' | 'Time Limit Exceeded' | 'Compilation Error' | 'Runtime Error (NZEC)' = 'Accepted';
   let exitCode = 0;
 
-  if (rawResult.status.id === 6 || compile_output) {
+  if (rawResult.status.id === 6) {
     statusId = 6;
     statusDescription = 'Compilation Error';
     exitCode = 1;

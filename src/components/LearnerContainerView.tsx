@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { AssessmentContainer, Assignment, Course } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ interface LearnerContainerViewProps {
   container: AssessmentContainer;
   course: Course;
   learnerId: string;
+  refreshTrigger?: number;
   onSelectAssessment: (asg: Assignment) => void;
 }
 
@@ -28,35 +29,74 @@ export default function LearnerContainerView({
   container,
   course,
   learnerId,
+  refreshTrigger = 0,
   onSelectAssessment
 }: LearnerContainerViewProps) {
   const [childAssessments, setChildAssessments] = useState<Assignment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const fetchSeqRef = useRef(0);
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const loadedContextKeyRef = useRef<string>('');
 
-  const fetchAssessments = () => {
+  const fetchAssessments = useCallback(async (signal?: AbortSignal) => {
+    const contextKey = `${container.id}::${course.id}::${learnerId}`;
+    if (loadedContextKeyRef.current !== contextKey) {
+      setChildAssessments([]);
+    }
     setIsLoading(true);
-    fetch(`/compiler/api/assignments?containerId=${container.id}&courseId=${course.id}`, {
-      headers: {
-        'x-user-id': learnerId,
-        'x-user-role': 'LEARNER'
-      }
-    })
-      .then(async res => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then(data => {
-        if (Array.isArray(data)) {
-          setChildAssessments(data);
+    const seq = ++fetchSeqRef.current;
+
+    if (!signal) {
+      activeAbortRef.current?.abort();
+    }
+    const localController = signal ? null : new AbortController();
+    if (localController) {
+      activeAbortRef.current = localController;
+    }
+    const effectiveSignal = signal || localController!.signal;
+
+    try {
+      const res = await fetch(
+        `/compiler/api/assignments?containerId=${encodeURIComponent(container.id)}&courseId=${encodeURIComponent(course.id)}`,
+        {
+          cache: 'no-store',
+          signal: effectiveSignal,
+          headers: {
+            'x-user-id': learnerId,
+            'x-user-role': 'LEARNER'
+          }
         }
-      })
-      .catch(err => toast.error('Failed to load assessments'))
-      .finally(() => setIsLoading(false));
-  };
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (seq !== fetchSeqRef.current) return;
+      if (Array.isArray(data)) {
+        const sorted = [...data].sort(
+          (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        );
+        loadedContextKeyRef.current = contextKey;
+        setChildAssessments(sorted);
+      }
+    } catch (err: unknown) {
+      if (seq !== fetchSeqRef.current || (err instanceof Error && err.name === 'AbortError')) {
+        return;
+      }
+      toast.error('Failed to load assessments');
+    } finally {
+      if (seq === fetchSeqRef.current) {
+        setIsLoading(false);
+      }
+    }
+  }, [container.id, course.id, learnerId]);
 
   useEffect(() => {
-    fetchAssessments();
-  }, [container.id, course.id, learnerId]);
+    const controller = new AbortController();
+    fetchAssessments(controller.signal);
+    return () => {
+      controller.abort();
+      activeAbortRef.current?.abort();
+    };
+  }, [fetchAssessments, refreshTrigger]);
 
   return (
     <div className="space-y-4 sm:space-y-6 w-full">
@@ -81,7 +121,7 @@ export default function LearnerContainerView({
         </div>
 
         <Button
-          onClick={fetchAssessments}
+          onClick={() => fetchAssessments()}
           variant="outline"
           size="sm"
           className="h-9 w-9 p-0 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"

@@ -253,34 +253,54 @@ int main() {
         const response = await fetch('/compiler/api/notebook/execute', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({
+            code,
+            questionTitle: question.title,
+            questionDescription: question.description,
+            category: question.category,
+            tags: question.tags,
+            testCases: question.testCases,
+          }),
         });
         const dsRes = await response.json();
         if (Array.isArray(dsRes.images)) {
           setDsImages(dsRes.images);
         }
-        const actualOutput = dsRes.stdout || '';
-        const hasError = Boolean(dsRes.stderr);
 
-        for (const testCase of question.testCases) {
-          maxScore += testCase.points;
-          const expected = testCase.expectedOutput.trim();
-          const passed =
-            !hasError &&
-            (expected === '' || actualOutput.toLowerCase().includes(expected.toLowerCase()));
-          if (passed) {
-            totalScore += testCase.points;
-            passedTests++;
+        if (Array.isArray(dsRes.testResults)) {
+          for (const tr of dsRes.testResults) {
+            const caseMax = Number(tr.maxPoints) || 0;
+            const casePts = Number(tr.points) || 0;
+            maxScore += caseMax;
+            if (tr.passed) {
+              totalScore += casePts;
+              passedTests++;
+            }
+            results.push({
+              testCaseId: tr.testCaseId,
+              passed: Boolean(tr.passed),
+              actualOutput: tr.actualOutput || '',
+              expectedOutput: tr.expectedOutput || '',
+              executionTime: tr.executionTime || 0,
+              points: casePts,
+              maxPoints: caseMax,
+              error: tr.error || undefined,
+            });
           }
-          results.push({
-            testCaseId: testCase.id,
-            passed,
-            actualOutput: actualOutput.trim(),
-            expectedOutput: expected,
-            points: passed ? testCase.points : 0,
-            maxPoints: testCase.points,
-            error: dsRes.stderr || undefined,
-          });
+        } else {
+          const errMsg = dsRes.stderr || dsRes.error || 'Execution failed';
+          for (const testCase of question.testCases) {
+            maxScore += testCase.points;
+            results.push({
+              testCaseId: testCase.id,
+              passed: false,
+              actualOutput: '',
+              expectedOutput: testCase.expectedOutput.trim(),
+              points: 0,
+              maxPoints: testCase.points,
+              error: errMsg,
+            });
+          }
         }
       } else {
         for (const testCase of question.testCases) {

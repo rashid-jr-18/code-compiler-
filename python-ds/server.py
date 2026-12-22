@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import signal
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import matplotlib
@@ -18,9 +19,11 @@ def _timeout_handler(signum, frame):
     raise TimeoutError("Execution timed out (15s limit)")
 
 
-def execute_ds_code(code: str) -> dict:
+def execute_ds_code(code: str, stdin_text: str = "") -> dict:
     stdout_buf = io.StringIO()
     stderr_buf = io.StringIO()
+    stdin_buf = io.StringIO(stdin_text or "")
+    orig_stdin = sys.stdin
     images: list[str] = []
 
     def custom_show(*args, **kwargs):
@@ -42,12 +45,14 @@ def execute_ds_code(code: str) -> dict:
     try:
         signal.signal(signal.SIGALRM, _timeout_handler)
         signal.alarm(15)
+        sys.stdin = stdin_buf
         with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
             exec(compile(code, "<cell>", "exec"), exec_globals)
     except Exception as exc:
         stderr_buf.write(f"{type(exc).__name__}: {exc}\n")
     finally:
         signal.alarm(0)
+        sys.stdin = orig_stdin
         plt.show = original_show
         plt.close("all")
 
@@ -70,9 +75,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             payload = json.loads(body.decode("utf-8"))
             code = payload.get("code", "")
+            stdin_text = payload.get("stdin", "")
             if not isinstance(code, str):
                 raise ValueError("code must be a string")
-            result = execute_ds_code(code)
+            if not isinstance(stdin_text, str):
+                stdin_text = ""
+            result = execute_ds_code(code, stdin_text)
             resp = json.dumps(result).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")

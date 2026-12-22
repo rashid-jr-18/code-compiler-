@@ -4,16 +4,66 @@
 // CRITICAL: Does NOT send grades to Brightspace!
 
 import { db } from '@/lib/db';
-import { Question, TestCase, TestResult, AuthoritativeSubmission } from '@/types';
+import { Assignment, Question, TestCase, TestResult, AuthoritativeSubmission } from '@/types';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 
 import { EXECUTION_LANGUAGES, getExecutionConfig } from '@/lib/execution-languages';
 import { executeCode } from '@/lib/execution/piston-adapter';
+import { evaluateDataScienceTestCases } from '@/lib/ds-grading';
 import { normalizeOutput, isDataScienceQuestion } from '@/lib/utils';
 
-const PYTHON_DS_URL = process.env.PYTHON_DS_API_URL || 'http://localhost:5000/execute';
+const canonicalQuestionId = (id: string): string => String(id || '').replace(/^q_/, '');
+
+/**
+ * Aggregates the learner's latest submission scores across every question in an
+ * assignment so submitting Question 2 does not overwrite Question 1's score.
+ */
+export function computeAggregatedAssignmentScore(
+  assignmentId: string,
+  learnerId: string,
+  assignment?: Assignment
+): number {
+  const submissions = db.getSubmissionsByAssignmentAndLearner(assignmentId, learnerId);
+  if (submissions.length === 0) return 0;
+
+  const latestByQuestion = new Map<string, AuthoritativeSubmission>();
+  for (const sub of submissions) {
+    const key = canonicalQuestionId(sub.questionId);
+    const prev = latestByQuestion.get(key);
+    const subTime = new Date(sub.submittedAt).getTime() || 0;
+    const prevTime = prev ? new Date(prev.submittedAt).getTime() || 0 : -1;
+    if (!prev || subTime >= prevTime) {
+      latestByQuestion.set(key, sub);
+    }
+  }
+
+  const questions = assignment?.questions || [];
+  if (questions.length > 0) {
+    let rawQuestionPointSum = 0;
+    let earnedSum = 0;
+    for (const aq of questions) {
+      rawQuestionPointSum += Number(aq.points) || 0;
+      const latest = latestByQuestion.get(canonicalQuestionId(aq.questionId));
+      if (latest) {
+        earnedSum += Number(latest.score) || 0;
+      }
+    }
+    const targetMax = Number(assignment?.maxPoints) || rawQuestionPointSum || 100;
+    if (rawQuestionPointSum <= 0 || rawQuestionPointSum === targetMax) {
+      return Math.min(targetMax, Math.round(earnedSum));
+    }
+    return Math.min(targetMax, Math.round((earnedSum / rawQuestionPointSum) * targetMax));
+  }
+
+  const fallbackSum = Array.from(latestByQuestion.values()).reduce(
+    (sum, s) => sum + (Number(s.score) || 0),
+    0
+  );
+  const targetMax = Number(assignment?.maxPoints) || 100;
+  return Math.min(targetMax, Math.round(fallbackSum));
+}
 
 export interface GradingResult {
   submissionId: string;
@@ -72,152 +122,135 @@ export async function gradeSubmission(
   const rawSumPoints = question.testCases.reduce((sum, c) => sum + (Number(c.points) || 0), 0);
   const defaultPerCasePoints = totalCases > 0 ? (questionMaxPoints / totalCases) : 0;
 
-  // 1. First test execution to check compilation and runtime
+  // 1. Evaluate Data Science problems with Python DS runner, or Piston test-case loop
   const testResults: TestResult[] = [];
   let totalScore = 0;
   let passedCount = 0;
   let hasRuntimeError = false;
+  let hasSyntaxError = false;
   let hasTimeLimit = false;
 
   const isDs = isDataScienceQuestion(question);
 
-  for (let i = 0; i < question.testCases.length; i++) {
-    const tc = question.testCases[i];
-    const caseMaxPoints = rawSumPoints > 0
-      ? Math.round(((Number(tc.points) || 0) / rawSumPoints) * questionMaxPoints)
-      : Math.round(defaultPerCasePoints);
+  if (isDs) {
+    const scaledCases = question.testCases.map((tc) => ({
+      ...tc,
+      scaledMaxPoints:
+        rawSumPoints > 0
+          ? Math.round(((Number(tc.points) || 0) / rawSumPoints) * questionMaxPoints)
+          : Math.round(defaultPerCasePoints),
+    }));
+    const dsEval = await evaluateDataScienceTestCases(sourceCode, question, scaledCases);
+    for (const r of dsEval.results) {
+      testResults.push({
+        testCaseId: r.testCaseId,
+        passed: r.passed,
+        actualOutput: r.actualOutput,
+        expectedOutput: r.expectedOutput,
+        executionTime: r.executionTime,
+        points: r.points,
+        maxPoints: r.maxPoints,
+        error: r.error,
+      });
+    }
+    totalScore = dsEval.totalScore;
+    passedCount = dsEval.passedCount;
+    hasRuntimeError = dsEval.hasRuntimeError;
+    hasSyntaxError = dsEval.hasSyntaxError;
+  } else {
+    for (let i = 0; i < question.testCases.length; i++) {
+      const tc = question.testCases[i];
+      const caseMaxPoints = rawSumPoints > 0
+        ? Math.round(((Number(tc.points) || 0) / rawSumPoints) * questionMaxPoints)
+        : Math.round(defaultPerCasePoints);
 
-    if (isDs) {
-      let stdout = '';
-      let stderr = '';
-      let images: string[] = [];
-      try {
-        const dsRes = await fetch(PYTHON_DS_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: sourceCode }),
-          cache: 'no-store',
-        });
-        const dsData = await dsRes.json();
-        stdout = dsData.stdout || '';
-        stderr = dsData.stderr || '';
-        images = Array.isArray(dsData.images) ? dsData.images : [];
-      } catch (err) {
-        stderr = err instanceof Error ? err.message : 'Python Data Science runner unavailable';
+      const execRes = await executeCode(sourceCode, languageId, tc.input);
+
+      if (execRes.status.id === 6) { // Compilation Error
+        const compileError = execRes.compile_output || execRes.stderr || 'Compilation failed';
+        const allResults: TestResult[] = question.testCases.map(c => ({
+          testCaseId: c.id,
+          passed: false,
+          actualOutput: '',
+          expectedOutput: c.expectedOutput,
+          points: 0,
+          maxPoints: rawSumPoints > 0 ? Math.round(((Number(c.points) || 0) / rawSumPoints) * questionMaxPoints) : Math.round(defaultPerCasePoints),
+          error: compileError
+        }));
+
+        const submission: AuthoritativeSubmission = {
+          id: submissionToken,
+          assignmentId,
+          questionId,
+          learnerId,
+          code: sourceCode,
+          languageId,
+          status: 'Compilation Error',
+          score: 0,
+          submittedAt: new Date().toISOString(),
+          testResults: allResults
+        };
+
+        db.createSubmission(submission);
+
+        const aggregatedScore = computeAggregatedAssignmentScore(assignmentId, learnerId, assignment);
+        const al = db.ensureAssignmentLearner(assignmentId, learnerId);
+        if (al) {
+          db.updateAssignmentLearner(al.id, {
+            status: 'SUBMITTED',
+            score: aggregatedScore,
+            reviewed: false,
+            exported: false
+          });
+        }
+
+        return {
+          submissionId: submissionToken,
+          totalScore: 0,
+          score: 0,
+          maxScore: questionMaxPoints,
+          passedTests: 0,
+          totalTests: question.testCases.length,
+          overallStatus: 'Compilation Error',
+          testResults: question.testCases.map(c => ({
+            testCaseId: c.id,
+            passed: false,
+            points: 0,
+            maxPoints: rawSumPoints > 0 ? Math.round(((Number(c.points) || 0) / rawSumPoints) * questionMaxPoints) : Math.round(defaultPerCasePoints),
+            error: 'Compilation Error',
+            isHidden: !!c.isHidden
+          }))
+        };
       }
 
-      const expected = (tc.expectedOutput || '').trim();
-      const passed =
-        !stderr &&
-        (expected
-          ? stdout.toLowerCase().includes(expected.toLowerCase())
-          : images.length > 0 || stdout.trim().length > 0);
+      const actual = normalizeOutput(execRes.stdout || '');
+      const expected = normalizeOutput(tc.expectedOutput);
+      const passed = (execRes.status.id === 3) && (actual === expected);
 
       if (passed) {
         totalScore += caseMaxPoints;
         passedCount++;
-      } else {
-        hasRuntimeError = Boolean(stderr);
+      } else if (execRes.status.id === 5) {
+        hasTimeLimit = true;
+      } else if (execRes.status.id !== 3) {
+        hasRuntimeError = true;
       }
 
       testResults.push({
         testCaseId: tc.id,
         passed,
-        actualOutput: stdout.trim() || (images.length > 0 ? `[Generated ${images.length} chart(s)]` : ''),
-        expectedOutput: expected || 'Chart / Output generated',
-        executionTime: 0,
+        actualOutput: actual,
+        expectedOutput: expected,
+        executionTime: parseFloat(execRes.time || '0'),
         points: passed ? caseMaxPoints : 0,
         maxPoints: caseMaxPoints,
-        error: stderr || undefined,
+        error: execRes.status.id !== 3 ? (execRes.stderr || 'Execution failed') : undefined
       });
-      continue;
     }
-
-    const execRes = await executeCode(sourceCode, languageId, tc.input);
-
-    if (execRes.status.id === 6) { // Compilation Error
-      const compileError = execRes.compile_output || execRes.stderr || 'Compilation failed';
-      const allResults: TestResult[] = question.testCases.map(c => ({
-        testCaseId: c.id,
-        passed: false,
-        actualOutput: '',
-        expectedOutput: c.expectedOutput,
-        points: 0,
-        maxPoints: rawSumPoints > 0 ? Math.round(((Number(c.points) || 0) / rawSumPoints) * questionMaxPoints) : Math.round(defaultPerCasePoints),
-        error: compileError
-      }));
-
-      const submission: AuthoritativeSubmission = {
-        id: submissionToken,
-        assignmentId,
-        questionId,
-        learnerId,
-        code: sourceCode,
-        languageId,
-        status: 'Compilation Error',
-        score: 0,
-        submittedAt: new Date().toISOString(),
-        testResults: allResults
-      };
-
-      db.createSubmission(submission);
-
-      const al = db.ensureAssignmentLearner(assignmentId, learnerId);
-      if (al) {
-        db.updateAssignmentLearner(al.id, {
-          status: 'SUBMITTED',
-          score: 0,
-          reviewed: false,
-          exported: false
-        });
-      }
-
-      return {
-        submissionId: submissionToken,
-        totalScore: 0,
-        score: 0,
-        maxScore: questionMaxPoints,
-        passedTests: 0,
-        totalTests: question.testCases.length,
-        overallStatus: 'Compilation Error',
-        testResults: question.testCases.map(c => ({
-          testCaseId: c.id,
-          passed: false,
-          points: 0,
-          maxPoints: rawSumPoints > 0 ? Math.round(((Number(c.points) || 0) / rawSumPoints) * questionMaxPoints) : Math.round(defaultPerCasePoints),
-          error: 'Compilation Error',
-          isHidden: !!c.isHidden
-        }))
-      };
-    }
-
-    const actual = normalizeOutput(execRes.stdout || '');
-    const expected = normalizeOutput(tc.expectedOutput);
-    const passed = (execRes.status.id === 3) && (actual === expected);
-
-    if (passed) {
-      totalScore += caseMaxPoints;
-      passedCount++;
-    } else if (execRes.status.id === 5) {
-      hasTimeLimit = true;
-    } else if (execRes.status.id !== 3) {
-      hasRuntimeError = true;
-    }
-
-    testResults.push({
-      testCaseId: tc.id,
-      passed,
-      actualOutput: actual,
-      expectedOutput: expected,
-      executionTime: parseFloat(execRes.time || '0'),
-      points: passed ? caseMaxPoints : 0,
-      maxPoints: caseMaxPoints,
-      error: execRes.status.id !== 3 ? (execRes.stderr || 'Execution failed') : undefined
-    });
   }
 
   // Ensure full score if 100% tests pass
-  if (passedCount === totalCases) {
+  if (totalCases > 0 && passedCount === totalCases) {
     totalScore = questionMaxPoints;
   } else {
     totalScore = Math.min(questionMaxPoints, Math.round(totalScore));
@@ -225,8 +258,10 @@ export async function gradeSubmission(
 
   // Determine overall status
   let overallStatus: 'Accepted' | 'Wrong Answer' | 'Time Limit Exceeded' | 'Runtime Error' | 'Compilation Error' = 'Accepted';
-  if (passedCount === question.testCases.length) {
+  if (totalCases > 0 && passedCount === question.testCases.length) {
     overallStatus = 'Accepted';
+  } else if (hasSyntaxError) {
+    overallStatus = 'Compilation Error';
   } else if (hasTimeLimit) {
     overallStatus = 'Time Limit Exceeded';
   } else if (hasRuntimeError) {
@@ -252,11 +287,12 @@ export async function gradeSubmission(
 
   // 4. Update AssignmentLearner state locally
   // NOTICE: Does NOT call Brightspace grade passback!
+  const aggregatedScore = computeAggregatedAssignmentScore(assignmentId, learnerId, assignment);
   const al = db.ensureAssignmentLearner(assignmentId, learnerId);
   if (al) {
     db.updateAssignmentLearner(al.id, {
       status: 'SUBMITTED',
-      score: totalScore,
+      score: aggregatedScore,
       reviewed: false,
       exported: false
     });

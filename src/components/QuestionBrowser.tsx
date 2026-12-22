@@ -45,7 +45,8 @@ export default function QuestionBrowser({
 
   // Sync questions from persistent backend API on mount
   useEffect(() => {
-    fetch('/compiler/api/questions')
+    const controller = new AbortController();
+    fetch('/compiler/api/questions', { cache: 'no-store', signal: controller.signal })
       .then(async res => {
         if (!res.ok) return [];
         return res.json();
@@ -61,7 +62,12 @@ export default function QuestionBrowser({
           setQuestions(Array.from(map.values()));
         }
       })
-      .catch(err => console.warn('[QuestionBrowser] Error fetching questions:', err));
+      .catch(err => {
+        if (err?.name !== 'AbortError') {
+          console.warn('[QuestionBrowser] Error fetching questions:', err);
+        }
+      });
+    return () => controller.abort();
   }, []);
 
   const categories = ['All', ...new Set(questions.map(q => q.category).filter(Boolean))];

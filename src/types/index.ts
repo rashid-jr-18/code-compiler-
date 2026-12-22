@@ -573,4 +573,62 @@ export interface UserCodingStats {
   };
 }
 
+// -------------------------------------------------------------
+// Multi-Client Proctor Portal Access Control & Audit Models
+// -------------------------------------------------------------
+
+export interface ProctorClient {
+  id: string;
+  organizationName: string;
+  contactName?: string;
+  contactEmail?: string;
+  username: string;
+  passwordHash: string;
+  allowedCourseIds: string[];
+  isActive: boolean;
+  notes?: string;
+  tokenVersion: number;
+  lastLoginAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProctorAdmin {
+  id: string;
+  name: string;
+  username: string;
+  passwordHash: string;
+  isActive: boolean;
+  tokenVersion: number;
+  lastLoginAt?: string;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ProctorAuditAction =
+  | 'LOGIN_SUCCESS'
+  | 'LOGIN_FAILED'
+  | 'LOGOUT'
+  | 'ADMIN_BOOTSTRAP'
+  | 'ADMIN_CREATED'
+  | 'ADMIN_UPDATED'
+  | 'ADMIN_DELETED'
+  | 'CLIENT_CREATED'
+  | 'CLIENT_UPDATED'
+  | 'CLIENT_DELETED'
+  | 'VIDEOS_DELETED'
+  | 'UNAUTHORIZED_ACCESS';
+
+export interface ProctorAuditLog {
+  id: string;
+  timestamp: string;
+  actor: string;
+  actorRole: 'SUPER_ADMIN' | 'CLIENT_PROCTOR' | 'FACULTY' | 'ADMIN' | 'UNKNOWN';
+  clientId?: string;
+  action: ProctorAuditAction;
+  details: string;
+  ip?: string;
+}
+
 

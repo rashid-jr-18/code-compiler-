@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { getAuthenticatedUser } from '@/lib/auth';
-import { verifyProctorToken } from '@/lib/proctor-auth';
+import { db } from '@/lib/db';
+import {
+  authorizeProctorViewer,
+  getRequestIp,
+  isViewerAllowedForCourse,
+  resolveSessionIdentity,
+} from '@/lib/proctor-scope';
 
 const RECORDINGS_DIR = path.resolve(process.cwd(), 'data', 'proctoring', 'recordings');
 
@@ -26,21 +31,32 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ filename: string }> }
 ) {
-  const portalUser = verifyProctorToken(req);
-  if (!portalUser) {
-    const user = getAuthenticatedUser(req);
-    if (!user) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-    }
-    if (user.role !== 'FACULTY' && user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Forbidden: Instructor access required' }, { status: 403 });
-    }
-  }
+  const viewer = authorizeProctorViewer(req);
+  if (viewer instanceof NextResponse) return viewer;
 
   try {
     const { filename } = await context.params;
-    if (!filename || !/^[a-zA-Z0-9_-]+\.webm$/.test(filename)) {
+    const match = filename ? filename.match(/^([a-zA-Z0-9_-]+)_(webcam|screen)\.webm$/) : null;
+    if (!match) {
       return NextResponse.json({ error: 'Invalid recording filename' }, { status: 400 });
+    }
+
+    // OWASP A01 Anti-IDOR: Verify the caller has access to the course owning this video file
+    const sessionId = match[1];
+    const identity = resolveSessionIdentity(sessionId);
+    if (!isViewerAllowedForCourse(viewer, identity.courseId)) {
+      db.recordProctorAudit({
+        actor: viewer.actor,
+        actorRole: viewer.kind === 'CLIENT_PROCTOR' ? 'CLIENT_PROCTOR' : 'FACULTY',
+        clientId: viewer.clientId,
+        action: 'UNAUTHORIZED_ACCESS',
+        details: `Blocked unauthorized video stream request for ${filename}`,
+        ip: getRequestIp(req),
+      });
+      return NextResponse.json(
+        { error: 'Forbidden: You do not have permission to view this recording' },
+        { status: 403, headers: { 'Cache-Control': 'no-store, private' } }
+      );
     }
 
     const filePath = path.resolve(RECORDINGS_DIR, filename);
@@ -70,7 +86,7 @@ export async function GET(
           'Accept-Ranges': 'bytes',
           'Content-Length': String(chunkSize),
           'Content-Type': 'video/webm',
-          'Cache-Control': 'no-store',
+          'Cache-Control': 'no-store, private',
         },
       });
     }
@@ -81,7 +97,7 @@ export async function GET(
         'Content-Length': String(fileSize),
         'Accept-Ranges': 'bytes',
         'Content-Type': 'video/webm',
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'no-store, private',
       },
     });
   } catch (err) {

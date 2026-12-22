@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth, sanitizeQuestionForLearner } from '@/lib/auth';
+import { noStoreJson } from '@/lib/no-store';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function GET(
   request: NextRequest,
@@ -32,7 +36,7 @@ export async function GET(
 
     const myRecord = assignment.learners?.find(al => al.learnerId === user.id);
 
-    return NextResponse.json({
+    return noStoreJson({
       ...assignment,
       questions: sanitizedQuestions,
       learners: myRecord ? [myRecord] : []
@@ -40,7 +44,7 @@ export async function GET(
   }
 
   // Faculty and Admin can view full assignment with all test cases and learner progress
-  return NextResponse.json(assignment);
+  return noStoreJson(assignment);
 }
 
 export async function PATCH(

@@ -40,6 +40,7 @@ export default function CodeCompiler() {
   const [pendingStdin, setPendingStdin] = useState('');
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [interactiveStage, setInteractiveStage] = useState<'connecting' | 'compile' | 'run' | null>(null);
+  const [compileFailed, setCompileFailed] = useState(false);
   const { preferences } = useEditorPreferences();
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -184,6 +185,7 @@ export default function CodeCompiler() {
     setPendingStdin('');
     setTerminalEntries([]);
     setExecMeta(null);
+    setCompileFailed(false);
     setInteractiveStage('connecting');
     setActiveTab('stdout');
 
@@ -249,6 +251,9 @@ export default function CodeCompiler() {
 
         if (pollData.done) {
           const exitCode: number = pollData.exitCode ?? 0;
+          const isCompileFailure =
+            typeof pollData.compileExitCode === 'number' && pollData.compileExitCode !== 0;
+          setCompileFailed(isCompileFailure);
           const elapsedSec =
             typeof pollData.elapsedMs === 'number' ? (pollData.elapsedMs / 1000).toFixed(2) : null;
 
@@ -259,9 +264,10 @@ export default function CodeCompiler() {
             setStderr(nextErr);
             setActiveTab('stderr');
             toast.error(pollData.errorMessage);
-          } else if (collectedCompile && exitCode !== 0) {
+          } else if (isCompileFailure && collectedCompile) {
             setActiveTab('stderr');
             toast.error('Compilation failed');
+          } else if (pollData.signal === 'SIGKILL' || pollData.signal === 'SIGTERM') {
           } else if (pollData.signal === 'SIGKILL' || pollData.signal === 'SIGTERM') {
             const timeoutNote =
               pollData.elapsedMs && pollData.elapsedMs < 8000
@@ -621,10 +627,10 @@ export default function CodeCompiler() {
                         <div>
                           {compileOutput || stderr ? (
                             (() => {
-                              const errBody = compileOutput || stderr;
+                              const errBody = compileFailed ? (compileOutput || stderr) : (stderr || compileOutput);
                               const isCompile =
-                                Boolean(compileOutput) ||
-                                /error:\s*compilation failed|cannot find symbol|error:\s*[';)\]}a-z0-9]+ expected|collect2: error:|error\[E\d+\]|undefined reference to/i.test(
+                                compileFailed ||
+                                /error:\s*compilation failed|cannot find symbol|error:\s*[';)\]}a-z0-9]+ expected|collect2: error:|error\[E\d+\]|undefined reference to|\bSyntaxError\b|\bNotFound\b/i.test(
                                   errBody
                                 );
                               const isTimeout = /time limit exceeded|timed out/i.test(errBody);

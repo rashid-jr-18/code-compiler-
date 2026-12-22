@@ -21,7 +21,7 @@ interface SetAssignmentProps {
   course: Course;
   containerId?: string;
   containerName?: string;
-  onAssignmentCreated: () => void;
+  onAssignmentCreated: () => void | Promise<void>;
   onCancel?: () => void;
 }
 
@@ -90,6 +90,8 @@ export default function SetAssignment({
   const [enableAttentionMonitoring, setEnableAttentionMonitoring] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     // Initial sync from store
     if (storeQuestions && storeQuestions.length > 0) {
       setAvailableQuestions(prev => {
@@ -100,8 +102,10 @@ export default function SetAssignment({
       });
     }
 
-    // Fetch questions from API
+    // Fetch fresh questions from API
     fetch('/compiler/api/questions', {
+      cache: 'no-store',
+      signal: controller.signal,
       headers: {
         'x-user-role': 'FACULTY'
       }
@@ -121,10 +125,17 @@ export default function SetAssignment({
           });
         }
       })
-      .catch(err => console.error('Failed to load questions:', err));
+      .catch(err => {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to load questions:', err);
+        }
+      });
 
     // Fetch enrolled learners in this course
-    fetch(`/compiler/api/courses/${course.id}/members`)
+    fetch(`/compiler/api/courses/${course.id}/members`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
       .then(async res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -135,7 +146,13 @@ export default function SetAssignment({
           setEnrolledLearners(learners);
         }
       })
-      .catch(err => console.error('Failed to load course members:', err));
+      .catch(err => {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to load course members:', err);
+        }
+      });
+
+    return () => controller.abort();
   }, [course.id]);
 
   const toggleQuestionSelection = (questionId: string) => {
@@ -230,13 +247,13 @@ export default function SetAssignment({
         })
       });
 
+      const responseData = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || 'Failed to create assignment');
+        throw new Error(responseData.error || 'Failed to create assignment');
       }
 
       toast.success('Assignment created & published to learners!', { id: toastId });
-      onAssignmentCreated();
+      await Promise.resolve(onAssignmentCreated());
 
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error creating assignment', { id: toastId });
@@ -559,7 +576,7 @@ export default function SetAssignment({
                     </label>
                     <select
                       value={actionOnLimit}
-                      onChange={e => setActionOnLimit(e.target.value as any)}
+                      onChange={e => setActionOnLimit(e.target.value as 'AUTO_SUBMIT' | 'FLAG_REVIEW' | 'WARN_ONLY')}
                       className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium focus:outline-none"
                     >
                       <option value="FLAG_REVIEW">🚩 Flag for Review & Allow to Continue (Recommended)</option>

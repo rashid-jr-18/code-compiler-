@@ -83,6 +83,7 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
     try {
       setIsLoading(true);
       const res = await fetch(`/compiler/api/assignments/${assignment.id}/results`, {
+        cache: 'no-store',
         headers: { 'x-user-role': 'FACULTY' }
       });
       if (!res.ok) throw new Error('Failed to load assessment results');

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useQuestionStore, sampleQuestions } from '@/store/questionStore';
 import { Question, Course, Assignment, AssessmentContainer } from '@/types';
@@ -69,18 +69,40 @@ export default function MainApp() {
   const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
   const [activeContainer, setActiveContainer] = useState<AssessmentContainer | null>(null);
   const [courseContainers, setCourseContainers] = useState<AssessmentContainer[]>([]);
+  const [loadedCourseId, setLoadedCourseId] = useState<string | null>(null);
+  const [loadedContainerKey, setLoadedContainerKey] = useState<string | null>(null);
+  const [loadedAssignmentId, setLoadedAssignmentId] = useState<string | null>(null);
+  const [isWorkspaceRefreshing, setIsWorkspaceRefreshing] = useState(false);
+  const [workspaceRefreshKey, setWorkspaceRefreshKey] = useState(0);
+
+  const courseReqSeqRef = useRef(0);
+  const containerReqSeqRef = useRef(0);
+  const assignmentsReqSeqRef = useRef(0);
+
   const { questions } = useQuestionStore();
   const { isLTISession, isLoading, error, userRole, userId, courseId, courseTitle, resourceLinkId, resourceLinkTitle, assignmentId } = useLTIContext();
 
   const currentRole = (userRole?.toLowerCase() || 'learner') as 'admin' | 'faculty' | 'instructor' | 'student' | 'learner';
   const isFacultyOrAdmin = currentRole === 'faculty' || currentRole === 'instructor' || currentRole === 'admin';
   const isLearner = !isFacultyOrAdmin;
+  const targetCourseId = courseId || 'crs_cs101';
+  const expectedContainerKey = `${targetCourseId}::${resourceLinkId || ''}`;
 
   // Direct Topic Launch: When launched from a specific Brightspace assessment topic, automatically route directly to that assessment
   useEffect(() => {
-    if (isLoading || !assignmentId) return;
+    if (isLoading) return;
+    if (!assignmentId) {
+      setLoadedAssignmentId(null);
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+    setLoadedAssignmentId(null);
 
     fetch(`/compiler/api/assignments/${assignmentId}`, {
+      cache: 'no-store',
+      signal: controller.signal,
       headers: {
         'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
         'x-user-role': isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'
@@ -91,6 +113,7 @@ export default function MainApp() {
         return res.json().catch(() => null);
       })
       .then((asg: Assignment | null) => {
+        if (cancelled) return;
         if (asg && asg.id) {
           if (isFacultyOrAdmin) {
             setSelectedAssignmentForResults(asg);
@@ -98,9 +121,19 @@ export default function MainApp() {
             setSelectedAssignmentForSolver(asg);
           }
         }
+        setLoadedAssignmentId(assignmentId);
       })
-      .catch(err => console.warn('[MainApp] Direct assessment load error:', err));
-  }, [assignmentId, isFacultyOrAdmin, userId]);
+      .catch(err => {
+        if (cancelled || err?.name === 'AbortError') return;
+        console.warn('[MainApp] Direct assessment load error:', err);
+        setLoadedAssignmentId(assignmentId);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [isLoading, assignmentId, isFacultyOrAdmin, userId]);
 
   // Clear faculty-only states whenever the role is learner
   useEffect(() => {
@@ -112,10 +145,13 @@ export default function MainApp() {
     }
   }, [isLearner, currentView]);
 
-  // Fetch available courses for this user
+  // Fetch available courses for this user once LTI context is ready
   useEffect(() => {
     if (isLoading) return;
+    const controller = new AbortController();
     fetch('/compiler/api/courses', {
+      cache: 'no-store',
+      signal: controller.signal,
       headers: {
         'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
         'x-user-role': isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'
@@ -130,24 +166,35 @@ export default function MainApp() {
           setAvailableCourses(courses);
         }
       })
-      .catch(err => console.warn('[MainApp] Courses load warning:', err));
-  }, [userId, isFacultyOrAdmin, currentRole]);
+      .catch(err => {
+        if (err?.name !== 'AbortError') {
+          console.warn('[MainApp] Courses load warning:', err);
+        }
+      });
+    return () => controller.abort();
+  }, [isLoading, userId, isFacultyOrAdmin, currentRole]);
 
-  // Dynamically synchronize active course from Brightspace launch context
+  // Dynamically synchronize active course from Brightspace launch context once LTI context is resolved
   useEffect(() => {
-    const targetCourseId = courseId || 'crs_cs101';
-    
-    // Set immediate title if available
-    if (courseTitle) {
-      setActiveCourse(prev => ({
-        ...prev,
-        id: targetCourseId,
-        title: courseTitle
-      }));
-    }
+    if (isLoading) return;
+    const seq = ++courseReqSeqRef.current;
+    const controller = new AbortController();
+
+    setLoadedCourseId(null);
+    setActiveContainer(null);
+    setLoadedContainerKey(null);
+    setCourseAssignments([]);
+
+    setActiveCourse({
+      id: targetCourseId,
+      title: courseTitle || 'Loading Course...',
+      ltiContextId: 'd2l_course_ctx'
+    });
 
     // Fetch full course data from API
     fetch(`/compiler/api/courses/${targetCourseId}`, {
+      cache: 'no-store',
+      signal: controller.signal,
       headers: {
         'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
         'x-user-role': isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'
@@ -158,6 +205,7 @@ export default function MainApp() {
         return res.json().catch(() => null);
       })
       .then(data => {
+        if (seq !== courseReqSeqRef.current) return;
         if (data && data.id) {
           setActiveCourse({
             id: data.id,
@@ -170,77 +218,96 @@ export default function MainApp() {
         } else if (courseTitle) {
           setActiveCourse(prev => ({ ...prev, id: targetCourseId, title: courseTitle }));
         } else {
-          setActiveCourse(prev => ({ ...prev, id: targetCourseId, title: 'CS101: Introduction to Programming & Algorithms' }));
+          setActiveCourse(prev => ({
+            ...prev,
+            id: targetCourseId,
+            title: targetCourseId === 'crs_cs101'
+              ? 'CS101: Introduction to Programming & Algorithms'
+              : 'Brightspace Course'
+          }));
         }
+        setLoadedCourseId(targetCourseId);
       })
       .catch(err => {
+        if (seq !== courseReqSeqRef.current || err?.name === 'AbortError') return;
         console.warn('[MainApp] Course load warning:', err);
-        if (courseTitle) {
-          setActiveCourse(prev => ({ ...prev, id: targetCourseId, title: courseTitle }));
-        } else {
-          setActiveCourse(prev => ({ ...prev, id: targetCourseId, title: 'CS101: Introduction to Programming & Algorithms' }));
+        setActiveCourse(prev => ({
+          ...prev,
+          id: targetCourseId,
+          title: courseTitle || (targetCourseId === 'crs_cs101' ? 'CS101: Introduction to Programming & Algorithms' : 'Brightspace Course')
+        }));
+        setLoadedCourseId(targetCourseId);
+      });
+
+    return () => controller.abort();
+  }, [isLoading, targetCourseId, courseTitle, userId, isFacultyOrAdmin]);
+
+  // Load course assignments (no-store + sequence guard)
+  const loadCourseAssignments = useCallback(async () => {
+    if (isLoading || loadedCourseId !== targetCourseId) return;
+    const seq = ++assignmentsReqSeqRef.current;
+    try {
+      const res = await fetch(`/compiler/api/assignments?courseId=${encodeURIComponent(targetCourseId)}`, {
+        cache: 'no-store',
+        headers: {
+          'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
+          'x-user-role': isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'
         }
       });
-  }, [courseId, courseTitle, userId, isFacultyOrAdmin]);
-
-  // Load course assignments
-  const loadCourseAssignments = () => {
-    fetch(`/compiler/api/assignments?courseId=${activeCourse.id}`, {
-      headers: {
-        'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
-        'x-user-role': isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'
+      if (!res.ok) return;
+      const data = await res.json().catch(() => []);
+      if (seq === assignmentsReqSeqRef.current && Array.isArray(data)) {
+        setCourseAssignments(data);
       }
-    })
-      .then(async res => {
-        if (!res.ok) return [];
-        return res.json().catch(() => []);
-      })
-      .then(data => {
-        if (Array.isArray(data)) {
-          setCourseAssignments(data);
-        }
-      })
-      .catch(err => console.warn('[MainApp] Assignments load warning:', err));
-  };
+    } catch (err) {
+      console.warn('[MainApp] Assignments load warning:', err);
+    }
+  }, [isLoading, loadedCourseId, targetCourseId, userId, isFacultyOrAdmin]);
 
-  // Load containers for this course / LTI resource link
-  const loadContainers = () => {
+  // Load containers for this course / LTI resource link (no-store + sequence guard)
+  const loadContainers = useCallback(async () => {
+    if (isLoading || loadedCourseId !== targetCourseId) return;
+    const seq = ++containerReqSeqRef.current;
     const resLinkId = resourceLinkId || '';
     const resLinkTitle = resourceLinkTitle || '';
-    const url = `/compiler/api/containers?courseId=${activeCourse.id}&resourceLinkId=${encodeURIComponent(resLinkId)}&title=${encodeURIComponent(resLinkTitle)}`;
+    const url = `/compiler/api/containers?courseId=${encodeURIComponent(targetCourseId)}&resourceLinkId=${encodeURIComponent(resLinkId)}&title=${encodeURIComponent(resLinkTitle)}`;
 
-    fetch(url, {
-      headers: {
-        'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
-        'x-user-role': isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'
-      }
-    })
-      .then(async res => {
-        if (!res.ok) return null;
-        return res.json().catch(() => null);
-      })
-      .then(data => {
-        if (data && data.container) {
-          setActiveContainer(data.container);
-          if (Array.isArray(data.allContainers) && data.allContainers.length > 0) {
-            setCourseContainers(data.allContainers);
-          } else {
-            setCourseContainers([data.container]);
-          }
-        } else if (Array.isArray(data) && data.length > 0) {
-          setCourseContainers(data);
-          setActiveContainer(prev => (prev && data.some((c: AssessmentContainer) => c.id === prev.id)) ? prev : data[0]);
+    try {
+      const res = await fetch(url, {
+        cache: 'no-store',
+        headers: {
+          'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
+          'x-user-role': isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'
         }
-      })
-      .catch(err => console.warn('[MainApp] Containers load warning:', err));
-  };
+      });
+      const data = res.ok ? await res.json().catch(() => null) : null;
+      if (seq !== containerReqSeqRef.current) return;
+
+      if (data && data.container) {
+        setActiveContainer(data.container);
+        if (Array.isArray(data.allContainers) && data.allContainers.length > 0) {
+          setCourseContainers(data.allContainers);
+        } else {
+          setCourseContainers([data.container]);
+        }
+      } else if (Array.isArray(data) && data.length > 0) {
+        setCourseContainers(data);
+        setActiveContainer(prev => (prev && data.some((c: AssessmentContainer) => c.id === prev.id)) ? prev : data[0]);
+      }
+      setLoadedContainerKey(expectedContainerKey);
+    } catch (err) {
+      if (seq !== containerReqSeqRef.current) return;
+      console.warn('[MainApp] Containers load warning:', err);
+      setLoadedContainerKey(expectedContainerKey);
+    }
+  }, [isLoading, loadedCourseId, targetCourseId, resourceLinkId, resourceLinkTitle, userId, isFacultyOrAdmin, currentRole, expectedContainerKey]);
 
   useEffect(() => {
-    if (activeCourse.id) {
+    if (!isLoading && loadedCourseId === targetCourseId) {
       loadCourseAssignments();
       loadContainers();
     }
-  }, [activeCourse.id, isFacultyOrAdmin, userId, resourceLinkId, resourceLinkTitle]);
+  }, [isLoading, loadedCourseId, targetCourseId, loadCourseAssignments, loadContainers]);
 
   const handleSelectQuestion = (question: Question) => {
     setSelectedQuestion(question);
@@ -333,7 +400,12 @@ export default function MainApp() {
       {/* Tier 2: Clean Navigation Tabs Bar */}
       <div className="px-2 sm:px-3 lg:px-4 py-1.5 lg:py-2 bg-slate-100/90 dark:bg-slate-950/40 flex items-center gap-1 lg:gap-1.5 overflow-x-auto no-scrollbar">
         <button
-          onClick={() => setCurrentView('course')}
+          onClick={() => {
+            setCurrentView('course');
+            setSelectedAssignmentForSolver(null);
+            setSelectedAssignmentForResults(null);
+            setWorkspaceRefreshKey(k => k + 1);
+          }}
           className={`${navTabBase} ${
             currentView === 'course'
               ? 'bg-blue-600 text-white shadow-xs font-semibold'
@@ -439,7 +511,10 @@ export default function MainApp() {
           <LearnerAssignmentSolver
             assignment={selectedAssignmentForSolver}
             learnerId={userId || 'usr_student_alice'}
-            onBack={() => setSelectedAssignmentForSolver(null)}
+            onBack={() => {
+              setSelectedAssignmentForSolver(null);
+              setWorkspaceRefreshKey(k => k + 1);
+            }}
             onOpenCommunity={(qId, title) => {
               setCommunityQuestionId(qId);
               setCommunityQuestionTitle(title);
@@ -467,6 +542,7 @@ export default function MainApp() {
             container={currentContainer}
             course={activeCourse}
             learnerId={userId || 'usr_student_alice'}
+            refreshTrigger={workspaceRefreshKey}
             onSelectAssessment={asg => setSelectedAssignmentForSolver(asg)}
           />
         </div>
@@ -479,7 +555,10 @@ export default function MainApp() {
       return (
         <FacultyResults
           assignment={selectedAssignmentForResults}
-          onBack={() => setSelectedAssignmentForResults(null)}
+          onBack={() => {
+            setSelectedAssignmentForResults(null);
+            setWorkspaceRefreshKey(k => k + 1);
+          }}
           isDirectLaunch={Boolean(assignmentId)}
         />
       );
@@ -491,7 +570,10 @@ export default function MainApp() {
         <LearnerAssignmentSolver
           assignment={selectedAssignmentForSolver}
           learnerId={userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice')}
-          onBack={() => setSelectedAssignmentForSolver(null)}
+          onBack={() => {
+            setSelectedAssignmentForSolver(null);
+            setWorkspaceRefreshKey(k => k + 1);
+          }}
           isDirectLaunch={Boolean(assignmentId)}
         />
       );
@@ -514,11 +596,12 @@ export default function MainApp() {
         <ContainerManager
           container={currentContainer}
           course={activeCourse}
+          refreshTrigger={workspaceRefreshKey}
           onViewResults={asg => setSelectedAssignmentForResults(asg)}
           onSetAssignment={() => setCurrentView('set-assignment')}
-          onContainerUpdated={() => {
-            loadContainers();
-            loadCourseAssignments();
+          onContainerUpdated={async () => {
+            await Promise.all([loadContainers(), loadCourseAssignments()]);
+            setWorkspaceRefreshKey(k => k + 1);
           }}
         />
       </div>
@@ -526,11 +609,22 @@ export default function MainApp() {
   };
 
   const renderContent = () => {
-    if (isLoading) {
+    const isDirectAssignmentPending = Boolean(assignmentId) && loadedAssignmentId !== assignmentId;
+    const isCourseContextPending =
+      loadedCourseId !== targetCourseId || loadedContainerKey !== expectedContainerKey;
+    const showContextLoader =
+      isLoading ||
+      isDirectAssignmentPending ||
+      ((currentView === 'course' || currentView === 'set-assignment') && isCourseContextPending) ||
+      isWorkspaceRefreshing;
+
+    if (showContextLoader) {
       return (
         <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 flex flex-col items-center justify-center p-4">
           <div className="w-9 h-9 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mb-3" />
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Loading learning session...</p>
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+            {isWorkspaceRefreshing ? 'Updating course assessments...' : 'Loading course & assessments...'}
+          </p>
         </div>
       );
     }
@@ -548,10 +642,15 @@ export default function MainApp() {
               course={activeCourse}
               containerId={activeContainer?.id}
               containerName={activeContainer?.name}
-              onAssignmentCreated={() => {
+              onAssignmentCreated={async () => {
+                setIsWorkspaceRefreshing(true);
                 setCurrentView('course');
-                loadCourseAssignments();
-                loadContainers();
+                try {
+                  await Promise.all([loadCourseAssignments(), loadContainers()]);
+                  setWorkspaceRefreshKey(k => k + 1);
+                } finally {
+                  setIsWorkspaceRefreshing(false);
+                }
               }}
               onCancel={() => setCurrentView('course')}
             />
