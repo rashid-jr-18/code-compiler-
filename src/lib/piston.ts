@@ -12,13 +12,29 @@ export const PISTON_DEFAULT_URL = process.env.PISTON_API_URL || 'http://localhos
 const JVM_MANIFEST_WARNING_RE =
   /^(?:[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}\s+\d{1,2}:\d{2}:\d{2}\s+(?:AM|PM)\s+java\.util\.jar\.Attributes\s+read[\r\n]+)?WARNING:\s+Duplicate name in Manifest:[\s\S]{0,120}?Main-Class\.?(?:[\r\n]+Ensure that the manifest[\s\S]{0,400}?MANIFEST\.MF entry in the jar[\r\n\s]+file\.)?[\r\n]*/gim;
 
+const SCALA_MULTI_ENTRY_WARNING_RE =
+  /^(?:[Ww]arning:\s*)?No Main-Class due to multiple entry points:[\r\n]+(?:[ \t]+[A-Za-z_$][A-Za-z0-9_$.]*[\r\n]+)*(?:\d+\s+warnings?\s+found[\r\n]*)?/gim;
+
 /**
- * Removes non-fatal JVM jar manifest duplicate-attribute warnings emitted by Piston's Scala runtime
+ * Removes non-fatal JVM/Scala manifest & multi-entry warnings emitted by Piston's Scala runtime
  * so real compiler/runtime messages aren't obscured or misclassified as compilation failures.
  */
 export function stripNonFatalPistonWarnings(output?: string | null): string {
   if (!output) return '';
-  return output.replace(JVM_MANIFEST_WARNING_RE, '').trim();
+  return output
+    .replace(JVM_MANIFEST_WARNING_RE, '')
+    .replace(SCALA_MULTI_ENTRY_WARNING_RE, '')
+    .trim();
+}
+
+/**
+ * Piston's scala-3.2.2 compile script runs `jar ufm` after `scalac` without `set -e`,
+ * causing failed `scalac` invocations to exit 0 and surface at runtime as missing Main-Class.
+ */
+export function isHiddenJvmCompileFailure(cleanedCompileOutput: string, runErrorText: string): boolean {
+  if (!cleanedCompileOutput.trim()) return false;
+  if (!/could not find or load main class/i.test(runErrorText)) return false;
+  return /--\s*\[E\d+\]|\b\d+\s+errors?\s+found\b|(?:^|\s)error:/im.test(cleanedCompileOutput);
 }
 
 /**
@@ -91,6 +107,17 @@ function findScalaMainObject(strippedCode: string): { name: string; takesArgs: b
   );
   if (extendsAppMatch) {
     return { name: extendsAppMatch[1], takesArgs: true };
+  }
+
+  // Fallback for Scala 3 braceless indentation syntax: `object Main:\n  def main(...)`
+  const bracelessObjMatch = strippedCode.match(
+    /\bobject\s+([A-Za-z_][A-Za-z0-9_]*)\s*:[ \t]*[\r\n]+[\s\S]*?\bdef\s+main\s*\(([^)]*)\)/
+  );
+  if (bracelessObjMatch) {
+    return {
+      name: bracelessObjMatch[1],
+      takesArgs: bracelessObjMatch[2].trim().length > 0,
+    };
   }
 
   return null;
@@ -304,10 +331,12 @@ export async function executeWithPiston(
     });
 
     // Check compilation status (ignore harmless warnings when compile.code === 0)
+    const rawCompileOutput =
+      data.compile?.stderr || data.compile?.output || data.compile?.message || '';
+    const cleanedCompileOutput = stripNonFatalPistonWarnings(rawCompileOutput);
+
     if (data.compile && data.compile.code !== 0) {
-      const rawCompileErr =
-        data.compile.stderr || data.compile.output || data.compile.message || 'Compilation failed';
-      const compileErr = stripNonFatalPistonWarnings(rawCompileErr) || rawCompileErr;
+      const compileErr = cleanedCompileOutput || rawCompileOutput || 'Compilation failed';
       return {
         stdout: null,
         stderr: compileErr,
@@ -321,6 +350,25 @@ export async function executeWithPiston(
 
     // Check runtime status
     const run = data.run;
+    const cleanedStderr = stripNonFatalPistonWarnings(run.stderr);
+    const cleanedMessage = stripNonFatalPistonWarnings(run.message);
+    const cleanedOutput = stripNonFatalPistonWarnings(run.output);
+
+    if (
+      run.code !== 0 &&
+      isHiddenJvmCompileFailure(cleanedCompileOutput, cleanedStderr || cleanedOutput || cleanedMessage)
+    ) {
+      return {
+        stdout: null,
+        stderr: cleanedCompileOutput,
+        compile_output: cleanedCompileOutput,
+        status: { id: 6, description: 'Compilation Error' },
+        time: executionTime,
+        memory: 0,
+        pistonResponse: data
+      };
+    }
+
     let statusId = 3;
     let statusDesc = 'Accepted';
 
@@ -332,9 +380,6 @@ export async function executeWithPiston(
       statusDesc = 'Runtime Error (NZEC)';
     }
 
-    const cleanedStderr = stripNonFatalPistonWarnings(run.stderr);
-    const cleanedMessage = stripNonFatalPistonWarnings(run.message);
-    const cleanedOutput = stripNonFatalPistonWarnings(run.output);
     const fallbackErrorText =
       statusId !== 3
         ? cleanedStderr || cleanedMessage || cleanedOutput || run.stdout || `${statusDesc} (exit code ${run.code ?? 'non-zero'})`

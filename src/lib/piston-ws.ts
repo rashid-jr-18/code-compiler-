@@ -2,6 +2,7 @@ import net from 'net';
 import tls from 'tls';
 import crypto from 'crypto';
 import {
+  isHiddenJvmCompileFailure,
   PISTON_DEFAULT_URL,
   prepareErlangSource,
   prepareScalaSource,
@@ -119,10 +120,10 @@ export function prepareInteractiveFiles(
 
   if (language === 'scala') {
     const flushSnippet =
-      '{ val _pistonOut = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true) { override def write(b: Int): Unit = { super.write(b); flush() }; override def write(b: Array[Byte], o: Int, l: Int): Unit = { super.write(b, o, l); flush() } }; java.lang.System.setOut(_pistonOut); scala.Console.setOut(_pistonOut) }; ';
+      '{ val _pistonOut = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true) { override def write(b: Int): Unit = { super.write(b); flush() }; override def write(b: Array[Byte], o: Int, l: Int): Unit = { super.write(b, o, l); flush() } }; java.lang.System.setOut(_pistonOut) }; ';
     const mainDefPattern = /(\bdef\s+main\s*\([^)]*\)\s*(?::\s*Unit\s*)?=\s*\{)/;
     const atMainPattern = /(@main\s+def\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)\s*(?::\s*Unit\s*)?=\s*\{)/;
-    const appObjPattern = /(\bobject\s+[A-Za-z_][A-Za-z0-9_]*\s+extends\s+App\s*\{)/;
+    const appObjPattern = /(\bobject\s+[A-Za-z_][A-Za-z0-9_]*\s+extends\s+(?:scala\.)?App\s*\{)/;
     let patched = sourceCode;
     if (mainDefPattern.test(sourceCode)) {
       patched = sourceCode.replace(mainDefPattern, `$1 ${flushSnippet}`);
@@ -420,6 +421,9 @@ export function startInteractiveSession(
 
   sessions.set(sessionId, sess);
 
+  let collectedCompileText = '';
+  let collectedStderrText = '';
+
   const pushChunk = (stream: InteractiveChunk['stream'], data: string) => {
     if (!data) return;
     let text = data;
@@ -427,6 +431,8 @@ export function startInteractiveSession(
       const cleaned = stripNonFatalPistonWarnings(text);
       if (!cleaned) return;
       text = text.includes('\n') && !cleaned.endsWith('\n') ? `${cleaned}\n` : cleaned;
+      if (stream === 'compile') collectedCompileText += text;
+      else collectedStderrText += text;
     }
     sess.chunks.push({ seq: sess.chunks.length, stream, data: text });
     notifyWaiters(sess);
@@ -480,7 +486,15 @@ export function startInteractiveSession(
         return;
       }
       if (msg.stage === 'run') {
-        sess.exitCode = msg.code ?? 0;
+        const runCode = msg.code ?? 0;
+        if (
+          runCode !== 0 &&
+          (sess.compileExitCode === null || sess.compileExitCode === 0) &&
+          isHiddenJvmCompileFailure(collectedCompileText, collectedStderrText)
+        ) {
+          sess.compileExitCode = 1;
+        }
+        sess.exitCode = runCode;
         sess.signal = msg.signal ?? null;
         sess.done = true;
         sess.stage = 'done';

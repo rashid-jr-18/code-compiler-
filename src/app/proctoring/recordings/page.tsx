@@ -17,7 +17,6 @@ import {
   LogOut,
   CheckCircle2,
   Trash2,
-  FolderOpen,
   Users,
   HardDrive,
   Award,
@@ -28,9 +27,12 @@ import {
   History,
   Menu,
   Code2,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ProctorClientsModal from '@/components/ProctorClientsModal';
+import PortalSelectDropdown, { PortalDropdownOption } from '@/components/PortalSelectDropdown';
 
 interface RecordingViolation {
   type: string;
@@ -175,7 +177,10 @@ export default function ProctoringRecordingsPage() {
   const [isClientsModalOpen, setIsClientsModalOpen] = useState(false);
   const [clientsModalTab, setClientsModalTab] = useState<AdminModalTab>('CLIENTS');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>('ALL');
+  const [scopeSectionOpen, setScopeSectionOpen] = useState(true);
+  const [assessmentsSectionOpen, setAssessmentsSectionOpen] = useState(true);
+  const [adminSectionOpen, setAdminSectionOpen] = useState(true);
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>('');
   const [assessmentTab, setAssessmentTab] = useState<AssessmentViewTab>('REVIEW');
   const [selected, setSelected] = useState<RecordingSession | null>(null);
   const [search, setSearch] = useState('');
@@ -228,7 +233,9 @@ export default function ProctoringRecordingsPage() {
       setStorageStats(data.storageStats || { totalFiles: 0, totalBytes: 0 });
       setViewer(data.viewer || null);
       setSelectedAssignmentId((prev) =>
-        prev !== 'ALL' && !asgList.some((a) => a.assignmentId === prev) ? 'ALL' : prev
+        prev && asgList.some((a) => a.assignmentId === prev)
+          ? prev
+          : asgList[0]?.assignmentId || ''
       );
       if (list.length > 0) {
         setSelected((prev) =>
@@ -382,17 +389,16 @@ export default function ProctoringRecordingsPage() {
   };
 
   const selectedAssessment =
-    selectedAssignmentId !== 'ALL'
-      ? assessments.find((a) => a.assignmentId === selectedAssignmentId) || null
-      : null;
+    selectedAssignmentId
+      ? assessments.find((a) => a.assignmentId === selectedAssignmentId) || assessments[0] || null
+      : assessments[0] || null;
 
-  const activeScoreAssessment =
-    selectedAssessment || (assessments.length > 0 ? assessments[0] : null);
+  const activeScoreAssessment = selectedAssessment;
 
   const assignmentScoped =
-    selectedAssignmentId === 'ALL'
-      ? recordings
-      : recordings.filter((r) => r.assignmentId === selectedAssignmentId);
+    selectedAssessment
+      ? recordings.filter((r) => r.assignmentId === selectedAssessment.assignmentId)
+      : recordings;
 
   const searchMatches = assignmentScoped.filter((r) => {
     const q = search.trim().toLowerCase();
@@ -411,10 +417,6 @@ export default function ProctoringRecordingsPage() {
   const exceededCount = searchMatches.filter((r) => getViolationSummary(r).hasExceeded).length;
   const anyFlagCount = searchMatches.filter((r) => getViolationSummary(r).hasAny).length;
   const cleanCount = searchMatches.filter((r) => !getViolationSummary(r).hasAny).length;
-  const displayedVideoBytes = searchMatches.reduce(
-    (sum, r) => sum + r.screenSize + r.webcamSize,
-    0
-  );
 
   const filtered = searchMatches.filter((r) => {
     const { hasExceeded, hasAny } = getViolationSummary(r);
@@ -436,47 +438,47 @@ export default function ProctoringRecordingsPage() {
 
   if (needsLogin) {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 shadow-lg space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600">
+      <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-7 shadow-sm space-y-5">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
               <Lock size={20} />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-900">
+              <h1 className="text-[18px] font-semibold text-slate-900 tracking-tight">
                 {needsInitialSetup ? 'Set Up Master Proctor Admin' : 'University Proctor Portal'}
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-[13px] text-slate-500 mt-0.5">
                 {needsInitialSetup
-                  ? 'No portal admin is stored in the database yet. Create your Master Admin login below.'
+                  ? 'Create your database-backed Master Admin credentials below.'
                   : 'Sign in to review exam recordings & violations'}
               </p>
             </div>
           </div>
 
           {loginError && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-lg p-3 text-xs flex items-center gap-2">
-              <AlertTriangle size={14} className="shrink-0" />
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-lg p-3 text-[13px] flex items-center gap-2">
+              <AlertTriangle size={15} className="shrink-0" />
               <span>{loginError}</span>
             </div>
           )}
 
           {needsInitialSetup ? (
-            <form onSubmit={handleInitialSetup} className="space-y-3.5">
+            <form onSubmit={handleInitialSetup} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Admin Display Name</label>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Admin Display Name</label>
                 <input
                   type="text"
                   required
                   value={setupName}
                   onChange={(e) => setSetupName(e.target.value)}
                   placeholder="e.g., Master Admin"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Master Username</label>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Master Username</label>
                 <input
                   type="text"
                   required
@@ -484,12 +486,12 @@ export default function ProctoringRecordingsPage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="e.g., proctor_admin"
-                  className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-[13px] font-mono bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password (min 8 chars)</label>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Password (min 8 chars)</label>
                 <input
                   type="password"
                   required
@@ -498,12 +500,12 @@ export default function ProctoringRecordingsPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Use letters + numbers or symbols"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Confirm Password</label>
                 <input
                   type="password"
                   required
@@ -512,16 +514,16 @@ export default function ProctoringRecordingsPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                 />
               </div>
 
               <Button
                 type="submit"
                 disabled={isLoggingIn}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 text-sm cursor-pointer"
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 text-[14px] rounded-lg cursor-pointer"
               >
-                {isLoggingIn ? 'Creating Admin...' : 'Save Master Admin to DB & Sign In'}
+                {isLoggingIn ? 'Creating Admin...' : 'Save Master Admin & Sign In'}
               </Button>
               <button
                 type="button"
@@ -529,7 +531,7 @@ export default function ProctoringRecordingsPage() {
                   setNeedsInitialSetup(false);
                   setLoginError('');
                 }}
-                className="w-full text-center text-[11px] font-medium text-slate-500 hover:text-indigo-600 cursor-pointer"
+                className="w-full text-center text-[12px] font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
               >
                 Already have a college or existing login? Switch to Sign In
               </button>
@@ -537,7 +539,7 @@ export default function ProctoringRecordingsPage() {
           ) : (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Username</label>
                 <input
                   type="text"
                   required
@@ -545,12 +547,12 @@ export default function ProctoringRecordingsPage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Enter proctor admin or college username"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Password</label>
                 <input
                   type="password"
                   required
@@ -558,14 +560,14 @@ export default function ProctoringRecordingsPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                 />
               </div>
 
               <Button
                 type="submit"
                 disabled={isLoggingIn}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 text-sm cursor-pointer"
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 text-[14px] rounded-lg cursor-pointer"
               >
                 {isLoggingIn ? 'Signing in...' : 'Sign In'}
               </Button>
@@ -582,19 +584,50 @@ export default function ProctoringRecordingsPage() {
     null;
   const selectedSummary = activeSession ? getViolationSummary(activeSession) : null;
   const selectedBreakdown = activeSession ? getViolationBreakdown(activeSession.violations) : [];
-  const totalAttemptedAll = assessments.reduce((sum, a) => sum + a.attemptedCount, 0);
+
+  const scopeOptions: PortalDropdownOption[] = [
+    {
+      value: 'ALL',
+      label: 'All Colleges & Demo',
+      subtitle: 'Show all courses and recordings',
+      group: 'Suggested',
+    },
+    {
+      value: 'DEMO_ONLY',
+      label: 'Demo / Private Courses Only',
+      subtitle: 'Courses not assigned to a client',
+      group: 'Suggested',
+    },
+    ...(viewer?.filterClients || []).map((fc) => ({
+      value: fc.id,
+      label: fc.organizationName,
+      subtitle: `${fc.courseCount} course${fc.courseCount === 1 ? '' : 's'}${!fc.isActive ? ' • Suspended' : ''}`,
+      group: 'Colleges & Clients',
+      badge: `${fc.courseCount}`,
+    })),
+  ];
+
+  const assessmentDropdownOptions: PortalDropdownOption[] = assessments.map((asg) => ({
+    value: asg.assignmentId,
+    label: asg.assignmentTitle,
+    subtitle: `${asg.courseTitle ? `${asg.courseTitle} • ` : ''}${asg.learners.length} students`,
+    badge: viewer?.canDelete ? formatBytes(asg.totalVideoBytes) : undefined,
+    group: 'Assessments',
+  }));
 
   const renderSidebarBody = () => (
     <div className="flex flex-col h-full bg-white text-slate-900">
       {/* Brand Header */}
-      <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
+      <div className="h-14 px-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Video size={18} />
+          <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <Video size={16} />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-bold text-slate-900 truncate">Proctor Portal</div>
-            <div className="text-[11px] text-slate-500 truncate">
+            <div className="text-[14px] font-semibold text-slate-900 truncate leading-tight">
+              Proctor Portal
+            </div>
+            <div className="text-[12px] text-slate-500 truncate leading-tight">
               {viewer?.username || 'Authenticated'}
             </div>
           </div>
@@ -609,17 +642,15 @@ export default function ProctoringRecordingsPage() {
         </button>
       </div>
 
-      {/* Role Status Pill */}
+      {/* Role Status Strip */}
       {viewer && (
-        <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50/80">
-          <div
-            className={`w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ${
-              viewer.canManageClients
-                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                : 'bg-slate-100 text-slate-700 border-slate-300'
-            }`}
-          >
-            {viewer.canManageClients ? <Shield size={12} /> : <Lock size={12} />}
+        <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70">
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-700">
+            {viewer.canManageClients ? (
+              <Shield size={14} className="text-slate-700 shrink-0" />
+            ) : (
+              <Lock size={14} className="text-slate-600 shrink-0" />
+            )}
             <span className="truncate">
               {viewer.canManageClients
                 ? 'Master Admin • All Colleges'
@@ -631,283 +662,241 @@ export default function ProctoringRecordingsPage() {
 
       {/* Scrollable Navigation Sections */}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {/* 1. Primary Views */}
-        <div>
-          <div className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Workspace Views
-          </div>
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => {
-                setAssessmentTab('REVIEW');
-                setIsSidebarOpen(false);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                assessmentTab === 'REVIEW'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <Video size={14} />
-                Recordings &amp; Review
-              </span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  assessmentTab === 'REVIEW'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {filtered.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (selectedAssignmentId === 'ALL' && assessments.length > 0) {
-                  setSelectedAssignmentId(assessments[0].assignmentId);
-                }
-                setAssessmentTab('SCORES');
-                setIsSidebarOpen(false);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                assessmentTab === 'SCORES'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <Award size={14} />
-                Students &amp; Scores
-              </span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  assessmentTab === 'SCORES'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {activeScoreAssessment?.learners.length || 0}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* 2. Client Scope Filter (Master Admin) OR Assigned Courses (Client) */}
+        {/* 1. Client Scope Filter (Master Admin) OR Assigned Courses (Client) */}
         {viewer?.canManageClients ? (
           <div>
-            <div className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              College Scope Filter
-            </div>
-            <select
-              value={scopeClientId}
-              onChange={(e) => setScopeClientId(e.target.value)}
-              className="w-full px-2.5 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-              title="Filter recordings by College/Client or Demo courses"
+            <button
+              type="button"
+              onClick={() => setScopeSectionOpen((v) => !v)}
+              className="w-full px-2 mb-2 flex items-center justify-between text-[13px] font-semibold text-slate-900 cursor-pointer"
             >
-              <option value="ALL">All Colleges &amp; Demo</option>
-              <option value="DEMO_ONLY">Demo / Private Courses Only</option>
-              {(viewer.filterClients || []).map((fc) => (
-                <option key={fc.id} value={fc.id}>
-                  {fc.organizationName} ({fc.courseCount} course{fc.courseCount === 1 ? '' : 's'}
-                  {!fc.isActive ? ' • Suspended' : ''})
-                </option>
-              ))}
-            </select>
+              <span>College Scope</span>
+              {scopeSectionOpen ? (
+                <ChevronDown size={15} className="text-slate-500" />
+              ) : (
+                <ChevronRight size={15} className="text-slate-500" />
+              )}
+            </button>
+            {scopeSectionOpen && (
+              <PortalSelectDropdown
+                value={scopeClientId}
+                options={scopeOptions}
+                onChange={(val) => setScopeClientId(val)}
+                placeholder="All Colleges & Demo"
+                searchPlaceholder="Search college or scope..."
+                ariaLabel="Filter by college or course scope"
+              />
+            )}
           </div>
         ) : (
           viewer?.assignedCourses && (
             <div>
-              <div className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Authorized Courses
-              </div>
-              <div className="space-y-1 px-1">
-                {viewer.assignedCourses.length === 0 ? (
-                  <p className="text-[11px] text-rose-600 px-1">
-                    No courses assigned yet.
-                  </p>
+              <button
+                type="button"
+                onClick={() => setScopeSectionOpen((v) => !v)}
+                className="w-full px-2 mb-2 flex items-center justify-between text-[13px] font-semibold text-slate-900 cursor-pointer"
+              >
+                <span>Authorized Courses</span>
+                {scopeSectionOpen ? (
+                  <ChevronDown size={15} className="text-slate-500" />
                 ) : (
-                  viewer.assignedCourses.map((c) => (
-                    <div
-                      key={c.id}
-                      className="px-2.5 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-[11px] font-semibold text-indigo-800 flex items-center gap-1.5"
-                    >
-                      <BookOpen size={12} className="shrink-0 text-indigo-600" />
-                      <span className="truncate">{c.title}</span>
-                    </div>
-                  ))
+                  <ChevronRight size={15} className="text-slate-500" />
                 )}
-              </div>
+              </button>
+              {scopeSectionOpen && (
+                <div className="space-y-1.5 px-1">
+                  {viewer.assignedCourses.length === 0 ? (
+                    <p className="text-[12px] text-rose-600 px-1">No courses assigned yet.</p>
+                  ) : (
+                    viewer.assignedCourses.map((c) => (
+                      <div
+                        key={c.id}
+                        className="px-3 py-2 rounded-lg bg-slate-100 border border-slate-200 text-[12px] font-medium text-slate-800 flex items-center gap-2"
+                      >
+                        <BookOpen size={14} className="shrink-0 text-slate-600" />
+                        <span className="truncate">{c.title}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           )
         )}
 
-        {/* 3. Assessments Navigation List */}
+        {/* 2. Assessments Navigation List */}
         <div>
-          <div className="px-2 mb-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Assessments ({assessments.length})
-            </span>
-          </div>
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedAssignmentId('ALL');
-                setAssessmentTab('REVIEW');
-                setIsSidebarOpen(false);
-              }}
-              className={`w-full text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
-                selectedAssignmentId === 'ALL' && assessmentTab === 'REVIEW'
-                  ? 'bg-indigo-50 border-indigo-300 text-indigo-900'
-                  : 'border-transparent hover:bg-slate-100 text-slate-700'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold flex items-center gap-1.5 truncate">
-                  <FolderOpen size={13} className="text-indigo-600 shrink-0" />
-                  All Assessments
-                </span>
-                <span className="text-[10px] font-semibold text-slate-500 shrink-0">
-                  {formatBytes(storageStats.totalBytes)}
-                </span>
-              </div>
-              <div className="text-[10px] text-slate-500 mt-0.5 pl-5">
-                {totalAttemptedAll} attempts • {storageStats.totalFiles} files
-              </div>
-            </button>
-
-            {assessments.map((asg) => {
-              const isSelected = selectedAssignmentId === asg.assignmentId;
-              return (
-                <button
-                  key={asg.assignmentId}
-                  type="button"
-                  onClick={() => {
-                    setSelectedAssignmentId(asg.assignmentId);
-                    setIsSidebarOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-indigo-50 border-indigo-300 text-indigo-900'
-                      : 'border-transparent hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold truncate">{asg.assignmentTitle}</span>
-                    <span
-                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
-                        asg.videoFilesCount > 0
-                          ? 'bg-indigo-100 text-indigo-700'
-                          : 'bg-slate-100 text-slate-500'
+          <button
+            type="button"
+            onClick={() => setAssessmentsSectionOpen((v) => !v)}
+            className="w-full px-2 mb-2 flex items-center justify-between text-[13px] font-semibold text-slate-900 cursor-pointer"
+          >
+            <span>Assessments ({assessments.length})</span>
+            {assessmentsSectionOpen ? (
+              <ChevronDown size={15} className="text-slate-500" />
+            ) : (
+              <ChevronRight size={15} className="text-slate-500" />
+            )}
+          </button>
+          {assessmentsSectionOpen && (
+            <div className="space-y-1">
+              {assessments.length === 0 ? (
+                <p className="px-3 py-2 text-[12px] text-slate-500">
+                  No assessments available under current scope.
+                </p>
+              ) : (
+                assessments.map((asg) => {
+                  const isSelected = selectedAssessment?.assignmentId === asg.assignmentId;
+                  return (
+                    <button
+                      key={asg.assignmentId}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAssignmentId(asg.assignmentId);
+                        setIsSidebarOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-slate-100 text-slate-900 font-semibold'
+                          : 'text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      {formatBytes(asg.totalVideoBytes)}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-slate-500 truncate mt-0.5">
-                    {asg.courseTitle ? `${asg.courseTitle} • ` : ''}
-                    {asg.attemptedCount} wrote
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] flex items-center gap-2 truncate">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              asg.videoFilesCount > 0 ? 'bg-amber-500' : 'bg-slate-300'
+                            }`}
+                          />
+                          <span className="truncate">{asg.assignmentTitle}</span>
+                        </span>
+                        {viewer?.canDelete && (
+                          <span
+                            className={`text-[12px] font-medium px-2 py-0.5 rounded-md shrink-0 ${
+                              asg.videoFilesCount > 0
+                                ? 'bg-slate-100 text-slate-800'
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {formatBytes(asg.totalVideoBytes)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[12px] font-normal text-slate-500 truncate mt-0.5 pl-4">
+                        {asg.courseTitle ? `${asg.courseTitle} • ` : ''}
+                        {asg.attemptedCount} wrote
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
         </div>
 
-        {/* 4. Master Admin Management Links */}
+        {/* 3. Master Admin Management Links */}
         {viewer?.canManageClients && (
           <div>
-            <div className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Administration
-            </div>
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => openAdminModal('CLIENTS')}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <Building2 size={14} className="text-indigo-600" />
-                  Colleges &amp; Logins
-                </span>
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  {viewer.filterClients?.length || 0}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openAdminModal('ADMINS')}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <Shield size={14} className="text-indigo-600" />
-                Proctor Admins &amp; Password
-              </button>
-              <button
-                type="button"
-                onClick={() => openAdminModal('COURSES')}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <BookOpen size={14} className="text-indigo-600" />
-                Course Privacy Map
-              </button>
-              <button
-                type="button"
-                onClick={() => openAdminModal('AUDIT')}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <History size={14} className="text-indigo-600" />
-                Security Audit Log
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setAdminSectionOpen((v) => !v)}
+              className="w-full px-2 mb-2 flex items-center justify-between text-[13px] font-semibold text-slate-900 cursor-pointer"
+            >
+              <span>Administration</span>
+              {adminSectionOpen ? (
+                <ChevronDown size={15} className="text-slate-500" />
+              ) : (
+                <ChevronRight size={15} className="text-slate-500" />
+              )}
+            </button>
+            {adminSectionOpen && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => openAdminModal('CLIENTS')}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Building2 size={15} className="text-slate-500" />
+                    Colleges &amp; Logins
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-[12px] font-semibold bg-slate-100 text-slate-700">
+                    {viewer.filterClients?.length || 0}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAdminModal('ADMINS')}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Shield size={15} className="text-slate-500" />
+                  Proctor Admins
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAdminModal('COURSES')}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <BookOpen size={15} className="text-slate-500" />
+                  Course Privacy Map
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAdminModal('AUDIT')}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <History size={15} className="text-slate-500" />
+                  Security Audit Log
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
 
-      {/* Bottom Storage & Sign Out */}
-      <div className="p-3 border-t border-slate-200 space-y-2.5 bg-slate-50/70">
-        <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-slate-700">
-            <span className="flex items-center gap-1.5 font-semibold">
-              <HardDrive size={12} className="text-slate-500" />
-              {viewer?.canDelete ? 'Server Storage' : 'Assigned Videos'}
-            </span>
-            <span className="font-mono font-bold text-slate-900">
-              {formatBytes(storageStats.totalBytes)}
-            </span>
+      {/* Bottom Storage (Master Admin Only) & Sign Out */}
+      <div className="p-3.5 border-t border-slate-200 space-y-2.5 bg-slate-50/70">
+        {viewer?.canDelete && (
+          <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+            <div className="flex items-center justify-between text-[13px] text-slate-700">
+              <span className="flex items-center gap-1.5 font-medium">
+                <HardDrive size={14} className="text-slate-500" />
+                Server Storage
+              </span>
+              <span className="font-mono font-semibold text-slate-900">
+                {formatBytes(storageStats.totalBytes)}
+              </span>
+            </div>
+            <div className="text-[12px] text-slate-500">
+              {storageStats.totalFiles} video file{storageStats.totalFiles === 1 ? '' : 's'} on disk
+            </div>
+            {storageStats.totalFiles > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setDeleteTarget({
+                    mode: 'all',
+                    title: 'Delete All Server Videos',
+                    description: `Remove all ${storageStats.totalFiles} screen & webcam video files across every assessment to free ${formatBytes(storageStats.totalBytes)} on the server.`,
+                    bytesToFree: storageStats.totalBytes,
+                  })
+                }
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-medium text-[12px] cursor-pointer transition-colors"
+              >
+                <Trash2 size={13} />
+                Clear All Server Videos
+              </button>
+            )}
           </div>
-          <div className="text-[10px] text-slate-500">
-            {storageStats.totalFiles} video file{storageStats.totalFiles === 1 ? '' : 's'} on disk
-          </div>
-          {viewer?.canDelete && storageStats.totalFiles > 0 && (
-            <button
-              type="button"
-              onClick={() =>
-                setDeleteTarget({
-                  mode: 'all',
-                  title: 'Delete All Server Videos',
-                  description: `Remove all ${storageStats.totalFiles} screen & webcam video files across every assessment to free ${formatBytes(storageStats.totalBytes)} on the server.`,
-                  bytesToFree: storageStats.totalBytes,
-                })
-              }
-              className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[11px] cursor-pointer transition-colors"
-            >
-              <Trash2 size={11} />
-              Clear All Server Videos
-            </button>
-          )}
-        </div>
+        )}
 
         <Button
           onClick={handleLogout}
           variant="outline"
           size="sm"
-          className="w-full border-slate-300 bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs gap-1.5 cursor-pointer"
+          className="w-full border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 text-[13px] font-medium gap-2 h-9 cursor-pointer"
         >
-          <LogOut size={13} />
+          <LogOut size={14} />
           Sign Out
         </Button>
       </div>
@@ -915,7 +904,7 @@ export default function ProctoringRecordingsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex">
       {/* Desktop Sticky Sidebar */}
       <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:sticky lg:top-0 lg:h-screen border-r border-slate-200 bg-white shrink-0">
         {renderSidebarBody()}
@@ -924,11 +913,11 @@ export default function ProctoringRecordingsPage() {
       {/* Mobile Slide-Over Sidebar */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex bg-slate-900/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 lg:hidden flex bg-slate-900/40 backdrop-blur-xs"
           onClick={() => setIsSidebarOpen(false)}
         >
           <aside
-            className="w-72 max-w-[85vw] h-full bg-white border-r border-slate-200 shadow-2xl"
+            className="w-72 max-w-[85vw] h-full bg-white border-r border-slate-200 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {renderSidebarBody()}
@@ -938,82 +927,148 @@ export default function ProctoringRecordingsPage() {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean Single-Row Top Bar */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setIsSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
-              aria-label="Open navigation menu"
-            >
-              <Menu size={16} />
-            </button>
+        {/* Top Minimalist Underline Navigation Bar */}
+        <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
+          <div className="h-14 px-4 sm:px-6 border-b border-slate-200/80 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-6 h-full min-w-0">
+              <button
+                type="button"
+                onClick={() => setIsSidebarOpen(true)}
+                className="lg:hidden p-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                aria-label="Open navigation menu"
+              >
+                <Menu size={16} />
+              </button>
+
+              <nav className="flex items-center gap-6 h-full" aria-label="Workspace views">
+                <button
+                  type="button"
+                  onClick={() => setAssessmentTab('REVIEW')}
+                  className={`h-full inline-flex items-center gap-2 text-[14px] border-b-2 transition-colors cursor-pointer ${
+                    assessmentTab === 'REVIEW'
+                      ? 'border-slate-900 text-slate-900 font-semibold'
+                      : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                  }`}
+                >
+                  <span>Recordings &amp; Review</span>
+                  <span className="px-2 py-0.5 rounded-full text-[12px] font-medium bg-slate-100 text-slate-700">
+                    {filtered.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!selectedAssignmentId && assessments.length > 0) {
+                      setSelectedAssignmentId(assessments[0].assignmentId);
+                    }
+                    setAssessmentTab('SCORES');
+                  }}
+                  className={`h-full inline-flex items-center gap-2 text-[14px] border-b-2 transition-colors cursor-pointer ${
+                    assessmentTab === 'SCORES'
+                      ? 'border-slate-900 text-slate-900 font-semibold'
+                      : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                  }`}
+                >
+                  <span>Students &amp; Scores</span>
+                  <span className="px-2 py-0.5 rounded-full text-[12px] font-medium bg-slate-100 text-slate-700">
+                    {activeScoreAssessment?.learners.length || 0}
+                  </span>
+                </button>
+              </nav>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                onClick={() => fetchRecordings()}
+                variant="outline"
+                size="sm"
+                className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[13px] font-medium h-9 px-3 gap-1.5 cursor-pointer"
+              >
+                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                <span className="hidden sm:inline">Refresh</span>
+              </Button>
+
+              {viewer?.canManageClients && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => openAdminModal('CLIENTS')}
+                  className="bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-medium h-9 px-3.5 gap-1.5 rounded-lg cursor-pointer"
+                >
+                  <Building2 size={14} />
+                  <span className="hidden sm:inline">Manage Colleges</span>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Sub-Header Assessment Title & Search Row */}
+          <div className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-white">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    selectedAssessment
+                      ? selectedAssessment.videoFilesCount > 0
+                        ? 'bg-amber-500'
+                        : 'bg-slate-400'
+                      : 'bg-emerald-500'
+                  }`}
+                />
+                <h1 className="text-[16px] sm:text-[17px] font-semibold text-slate-900 truncate tracking-tight">
                   {assessmentTab === 'SCORES'
                     ? `${activeScoreAssessment?.assignmentTitle || 'Assessments'} — Students & Scores`
                     : selectedAssessment
                     ? selectedAssessment.assignmentTitle
-                    : 'All Assessments — Recordings & Review'}
+                    : 'Assessments — Recordings & Review'}
                 </h1>
-                {selectedAssessment && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    {selectedAssessment.courseTitle || 'Assessment'}
+                {selectedAssessment?.courseTitle && (
+                  <span className="px-2.5 py-0.5 rounded-md text-[12px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                    {selectedAssessment.courseTitle}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-[13px] text-slate-500 truncate mt-0.5 pl-5">
                 {viewer?.canManageClients
-                  ? 'Select an assessment or student from the sidebar to review videos, violation logs, and client access'
-                  : 'Review recorded exam sessions, timestamps, and violation counts for your assigned courses'}
+                  ? 'Select an assessment or student from the sidebar to review videos, violation logs, and client access.'
+                  : 'Review recorded exam sessions, timestamps, and violation counts for your assigned courses.'}
               </p>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search student, email, assessment..."
-                className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-56 sm:w-64"
-              />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search student, email, assessment..."
+                  className="pl-9 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 w-60 sm:w-64"
+                />
+              </div>
+
+              {viewer?.canDelete && selectedAssessment && selectedAssessment.videoFilesCount > 0 && (
+                <Button
+                  type="button"
+                  onClick={() =>
+                    setDeleteTarget({
+                      mode: 'assignment',
+                      assignmentId: selectedAssessment.assignmentId,
+                      title: `Delete Videos for "${selectedAssessment.assignmentTitle}"`,
+                      description: `Remove all ${selectedAssessment.videoFilesCount} video file${selectedAssessment.videoFilesCount === 1 ? '' : 's'} stored for this assessment (${formatBytes(selectedAssessment.totalVideoBytes)}).`,
+                      bytesToFree: selectedAssessment.totalVideoBytes,
+                    })
+                  }
+                  variant="outline"
+                  size="sm"
+                  className="border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[13px] font-medium h-9 px-3 gap-1.5 cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                  Delete Videos ({formatBytes(selectedAssessment.totalVideoBytes)})
+                </Button>
+              )}
             </div>
-
-            {viewer?.canDelete && selectedAssessment && selectedAssessment.videoFilesCount > 0 && (
-              <Button
-                type="button"
-                onClick={() =>
-                  setDeleteTarget({
-                    mode: 'assignment',
-                    assignmentId: selectedAssessment.assignmentId,
-                    title: `Delete Videos for "${selectedAssessment.assignmentTitle}"`,
-                    description: `Remove all ${selectedAssessment.videoFilesCount} video file${selectedAssessment.videoFilesCount === 1 ? '' : 's'} stored for this assessment (${formatBytes(selectedAssessment.totalVideoBytes)}).`,
-                    bytesToFree: selectedAssessment.totalVideoBytes,
-                  })
-                }
-                variant="outline"
-                size="sm"
-                className="border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs gap-1.5 cursor-pointer"
-              >
-                <Trash2 size={13} />
-                Delete Assessment Videos ({formatBytes(selectedAssessment.totalVideoBytes)})
-              </Button>
-            )}
-
-            <Button
-              onClick={() => fetchRecordings()}
-              variant="outline"
-              size="sm"
-              className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs gap-1.5 cursor-pointer"
-            >
-              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </Button>
           </div>
         </header>
 
@@ -1021,9 +1076,9 @@ export default function ProctoringRecordingsPage() {
         <main className="p-4 sm:p-6 space-y-5 max-w-[1440px] w-full mx-auto">
           {/* Status / Error Banners */}
           {statusNotice && (
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-3.5 text-xs flex items-center justify-between gap-2">
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-[13px] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-medium">
-                <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
                 <span>{statusNotice}</span>
               </div>
               <button
@@ -1032,87 +1087,65 @@ export default function ProctoringRecordingsPage() {
                 className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
                 aria-label="Dismiss message"
               >
-                <X size={14} />
+                <X size={15} />
               </button>
             </div>
           )}
 
           {error && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-4 text-sm flex items-center gap-2">
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-4 text-[13px] flex items-center gap-2">
               <AlertTriangle size={16} />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Compact 4-Card Summary Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-2xs">
-              <div className="text-[11px] font-semibold text-slate-500">Recorded Sessions</div>
-              <div className="text-xl font-bold text-slate-900 mt-0.5">{searchMatches.length}</div>
-            </div>
-            <div className="bg-white border border-rose-200 rounded-xl px-4 py-3 shadow-2xs">
-              <div className="text-[11px] font-semibold text-rose-600">Exceeded Limit</div>
-              <div className="text-xl font-bold text-rose-700 mt-0.5">{exceededCount}</div>
-            </div>
-            <div className="bg-white border border-emerald-200 rounded-xl px-4 py-3 shadow-2xs">
-              <div className="text-[11px] font-semibold text-emerald-700">Clean Sessions</div>
-              <div className="text-xl font-bold text-emerald-700 mt-0.5">{cleanCount}</div>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-2xs">
-              <div className="text-[11px] font-semibold text-slate-500">Displayed Storage</div>
-              <div className="text-xl font-bold text-slate-900 mt-0.5">{formatBytes(displayedVideoBytes)}</div>
-            </div>
-          </div>
-
           {/* VIEW A: Students & Scores Roster */}
           {assessmentTab === 'SCORES' ? (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-              <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+            <div className="bg-white border border-slate-200 rounded-xl overflow-visible">
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white rounded-t-xl">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-2">
-                    <Award size={16} className="text-indigo-600" />
-                    <h2 className="text-sm font-bold text-slate-900">
+                    <Award size={17} className="text-slate-700" />
+                    <h2 className="text-[15px] font-semibold text-slate-900">
                       Student Scores &amp; Video Status
                     </h2>
                   </div>
                   {assessments.length > 0 && (
-                    <select
+                    <PortalSelectDropdown
                       value={activeScoreAssessment?.assignmentId || ''}
-                      onChange={(e) => setSelectedAssignmentId(e.target.value)}
-                      className="px-2.5 py-1 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-                    >
-                      {assessments.map((asg) => (
-                        <option key={asg.assignmentId} value={asg.assignmentId}>
-                          {asg.assignmentTitle} ({asg.learners.length} students)
-                        </option>
-                      ))}
-                    </select>
+                      options={assessmentDropdownOptions}
+                      onChange={(val) => setSelectedAssignmentId(val)}
+                      placeholder="Select assessment"
+                      searchPlaceholder="Search assessment..."
+                      ariaLabel="Select assessment to inspect scores"
+                      className="w-72"
+                    />
                   )}
                 </div>
-                <span className="text-xs text-slate-500">
+                <span className="text-[13px] text-slate-500">
                   Showing {filteredAssessmentLearners.length} student{filteredAssessmentLearners.length === 1 ? '' : 's'}
                 </span>
               </div>
 
               {!activeScoreAssessment ? (
-                <div className="p-10 text-center text-xs text-slate-500">
+                <div className="p-10 text-center text-[13px] text-slate-500">
                   No assessment submissions available under the current scope.
                 </div>
               ) : filteredAssessmentLearners.length === 0 ? (
-                <div className="p-10 text-center text-xs text-slate-500">
-                  No students match your current search filter in this assessment.
+                <div className="p-10 text-center text-[13px] text-slate-500">
+                  No students have attempted this assessment yet (or none match your search).
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full text-left border-collapse text-[13px]">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                        <th className="py-3 px-4 font-semibold">Student</th>
-                        <th className="py-3 px-4 font-semibold">Status</th>
-                        <th className="py-3 px-4 font-semibold">Score</th>
-                        <th className="py-3 px-4 font-semibold">Flags</th>
-                        <th className="py-3 px-4 font-semibold">Server Video</th>
-                        <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-500">
+                        <th className="py-3 px-5">Student</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Score</th>
+                        <th className="py-3 px-4">Violation Flags</th>
+                        <th className="py-3 px-4">Recording</th>
+                        <th className="py-3 px-5 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
@@ -1122,51 +1155,50 @@ export default function ProctoringRecordingsPage() {
                           : undefined;
                         return (
                           <tr key={`${activeScoreAssessment.assignmentId}_${row.learnerId}`} className="hover:bg-slate-50/80">
-                            <td className="py-3 px-4">
-                              <div className="font-semibold text-slate-900">{row.learnerName}</div>
-                              <div className="text-[11px] text-slate-500">
+                            <td className="py-3.5 px-5">
+                              <div className="font-medium text-slate-900">{row.learnerName}</div>
+                              <div className="text-[12px] text-slate-500">
                                 {row.learnerEmail || row.learnerId}
                               </div>
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-3.5 px-4">
                               <span
-                                className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                className={`inline-flex px-2.5 py-0.5 rounded-md text-[12px] font-medium border ${
                                   ['SUBMITTED', 'REVIEWED', 'EXPORTED'].includes(row.status)
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200'
                                 }`}
                               >
                                 {row.status}
                               </span>
                             </td>
-                            <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                            <td className="py-3.5 px-4 font-mono font-semibold text-slate-900">
                               {formatScoreText(row.score, row.maxPoints)}
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-3.5 px-4">
                               <span
-                                className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                className={`inline-flex px-2.5 py-0.5 rounded-md text-[12px] font-semibold border ${
                                   row.hasExceeded
-                                    ? 'bg-rose-50 text-rose-700 border-rose-300'
-                                    : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 }`}
                               >
                                 {row.violationsCount}/{row.violationLimit} flags
                               </span>
                             </td>
-                            <td className="py-3 px-4 text-slate-600">
-                              {row.videoBytes > 0 ? (
+                            <td className="py-3.5 px-4 text-slate-600">
+                              {row.videoBytes > 0 || row.hasScreenVideo || row.hasWebcamVideo ? (
                                 <span className="font-medium text-slate-800">
-                                  {formatBytes(row.videoBytes)}
-                                  <span className="text-[10px] text-slate-500 ml-1">
-                                    ({[row.hasScreenVideo && 'Screen', row.hasWebcamVideo && 'Webcam'].filter(Boolean).join(' + ')})
-                                  </span>
+                                  {viewer?.canDelete ? `${formatBytes(row.videoBytes)} (` : ''}
+                                  {[row.hasScreenVideo && 'Screen', row.hasWebcamVideo && 'Webcam'].filter(Boolean).join(' + ') || 'Available'}
+                                  {viewer?.canDelete ? ')' : ''}
                                 </span>
                               ) : (
-                                <span className="text-slate-400">No video on disk</span>
+                                <span className="text-slate-400">No video recorded</span>
                               )}
                             </td>
-                            <td className="py-3 px-4 text-right">
-                              <div className="inline-flex items-center gap-1.5">
+                            <td className="py-3.5 px-5 text-right">
+                              <div className="inline-flex items-center gap-2">
                                 {matchedRec && (
                                   <button
                                     type="button"
@@ -1174,7 +1206,7 @@ export default function ProctoringRecordingsPage() {
                                       setSelected(matchedRec);
                                       setAssessmentTab('REVIEW');
                                     }}
-                                    className="px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold text-[11px] cursor-pointer"
+                                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-[12px] cursor-pointer"
                                   >
                                     Inspect Video
                                   </button>
@@ -1192,9 +1224,9 @@ export default function ProctoringRecordingsPage() {
                                         bytesToFree: row.videoBytes,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[11px] cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-medium text-[12px] cursor-pointer"
                                   >
-                                    <Trash2 size={11} />
+                                    <Trash2 size={13} />
                                     Delete Video
                                   </button>
                                 )}
@@ -1212,15 +1244,12 @@ export default function ProctoringRecordingsPage() {
             /* VIEW B: Session Queue + Video Inspector */
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
               {/* Session Queue Column */}
-              <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col max-h-[780px] shadow-xs">
-                <div className="px-4 py-3 border-b border-slate-200 space-y-2.5 bg-slate-50/70">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Users size={13} className="text-indigo-600" />
+              <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col max-h-[780px]">
+                <div className="px-4 py-3.5 border-b border-slate-200 space-y-3 bg-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-[14px] font-semibold text-slate-900">
+                      <Users size={15} className="text-slate-600" />
                       Recorded Sessions ({filtered.length})
-                    </span>
-                    <span className="text-[10px] font-medium normal-case text-slate-500">
-                      Red = ≥ limit • Green = &lt; limit
                     </span>
                   </div>
 
@@ -1229,10 +1258,10 @@ export default function ProctoringRecordingsPage() {
                     <button
                       type="button"
                       onClick={() => setViolationFilter('ALL')}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border cursor-pointer transition-colors ${
                         violationFilter === 'ALL'
                           ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       All ({searchMatches.length})
@@ -1240,7 +1269,7 @@ export default function ProctoringRecordingsPage() {
                     <button
                       type="button"
                       onClick={() => setViolationFilter('EXCEEDED')}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border cursor-pointer transition-colors ${
                         violationFilter === 'EXCEEDED'
                           ? 'bg-rose-600 text-white border-rose-600'
                           : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
@@ -1251,10 +1280,10 @@ export default function ProctoringRecordingsPage() {
                     <button
                       type="button"
                       onClick={() => setViolationFilter('ANY_FLAGS')}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border cursor-pointer transition-colors ${
                         violationFilter === 'ANY_FLAGS'
-                          ? 'bg-amber-600 text-white border-amber-600'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       Any Flags ({anyFlagCount})
@@ -1262,7 +1291,7 @@ export default function ProctoringRecordingsPage() {
                     <button
                       type="button"
                       onClick={() => setViolationFilter('CLEAN')}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border cursor-pointer transition-colors ${
                         violationFilter === 'CLEAN'
                           ? 'bg-emerald-600 text-white border-emerald-600'
                           : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
@@ -1275,7 +1304,7 @@ export default function ProctoringRecordingsPage() {
 
                 <div className="overflow-y-auto divide-y divide-slate-200 flex-1 bg-white">
                   {filtered.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-slate-500">
+                    <div className="p-8 text-center text-[13px] text-slate-500">
                       {loading ? 'Loading recordings...' : 'No recorded proctoring sessions match this filter.'}
                     </div>
                   ) : (
@@ -1288,28 +1317,28 @@ export default function ProctoringRecordingsPage() {
                           key={rec.sessionId}
                           type="button"
                           onClick={() => setSelected(rec)}
-                          className={`w-full text-left p-3.5 transition-colors cursor-pointer ${
+                          className={`w-full text-left px-4 py-3.5 transition-colors cursor-pointer ${
                             isActive
-                              ? 'bg-indigo-50/80 border-l-4 border-indigo-600'
-                              : 'hover:bg-slate-50 border-l-4 border-transparent'
+                              ? 'bg-slate-100/90 border-l-[3px] border-l-slate-900'
+                              : 'hover:bg-slate-50 border-l-[3px] border-l-transparent'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="font-semibold text-sm text-slate-900 flex items-center gap-1.5 truncate">
-                              <User size={13} className="text-indigo-600 shrink-0" />
+                            <span className="font-semibold text-[13px] text-slate-900 flex items-center gap-1.5 truncate">
+                              <User size={14} className="text-slate-500 shrink-0" />
                               {rec.learnerName}
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {rec.score !== undefined && (
-                                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
+                                <span className="text-[12px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200">
                                   {formatScoreText(rec.score, rec.maxPoints)}
                                 </span>
                               )}
                               <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                className={`text-[12px] font-semibold px-2 py-0.5 rounded-md border ${
                                   hasExceeded
-                                    ? 'bg-rose-50 text-rose-700 border-rose-300'
-                                    : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 }`}
                               >
                                 {count}/{limit} flags
@@ -1317,25 +1346,27 @@ export default function ProctoringRecordingsPage() {
                             </div>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] text-slate-600 truncate">
+                            <span className="text-[12px] text-slate-600 truncate">
                               {rec.assignmentTitle || rec.assignmentId}
                             </span>
                             <span
-                              className={`text-[10px] font-semibold shrink-0 ${
-                                hasExceeded ? 'text-rose-600' : hasAny ? 'text-emerald-700' : 'text-emerald-600'
+                              className={`text-[12px] font-medium shrink-0 ${
+                                hasExceeded ? 'text-rose-600' : 'text-emerald-700'
                               }`}
                             >
                               {hasExceeded ? 'Violated Limit' : hasAny ? 'Within Limit' : 'No Violations'}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                          <div className="flex items-center justify-between text-[12px] text-slate-500 mt-1.5">
                             <span className="flex items-center gap-1">
-                              <Clock size={10} />
+                              <Clock size={12} />
                               {new Date(rec.updatedAt).toLocaleString()}
                             </span>
-                            <span>
-                              {totalVideoBytes > 0 ? formatBytes(totalVideoBytes) : 'Video deleted (0 MB)'}
-                            </span>
+                            {viewer?.canDelete && (
+                              <span>
+                                {totalVideoBytes > 0 ? formatBytes(totalVideoBytes) : 'Video deleted'}
+                              </span>
+                            )}
                           </div>
                         </button>
                       );
@@ -1349,15 +1380,15 @@ export default function ProctoringRecordingsPage() {
                 {activeSession && selectedSummary ? (
                   <>
                     {/* Player Controls & Student Header */}
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                          <h2 className="text-sm font-bold text-slate-900">
+                          <h2 className="text-[15px] font-semibold text-slate-900">
                             {activeSession.learnerName}
                             {activeSession.learnerEmail ? ` (${activeSession.learnerEmail})` : ''} —{' '}
                             {activeSession.assignmentTitle || activeSession.assignmentId}
                           </h2>
-                          <p className="text-xs text-slate-500 mt-0.5">
+                          <p className="text-[13px] text-slate-500 mt-0.5">
                             {activeSession.courseTitle ? `${activeSession.courseTitle} • ` : ''}
                             Started: {new Date(activeSession.startTime).toLocaleString()}
                             {activeSession.submissionStatus ? ` • Status: ${activeSession.submissionStatus}` : ''}
@@ -1381,44 +1412,18 @@ export default function ProctoringRecordingsPage() {
                                   bytesToFree: activeSession.screenSize + activeSession.webcamSize,
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer"
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={14} />
                               Delete Videos
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              screenVideoRef.current?.play().catch(() => {});
-                              webcamVideoRef.current?.play().catch(() => {});
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                          >
-                            <Play size={12} />
-                            Play Both
-                          </button>
-                          <span className="text-xs text-slate-500">Speed:</span>
-                          {[1, 1.5, 2, 4].map((spd) => (
-                            <button
-                              key={spd}
-                              type="button"
-                              onClick={() => applySpeed(spd)}
-                              className={`px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer ${
-                                playbackRate === spd
-                                  ? 'bg-indigo-600 text-white border-indigo-600'
-                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                              }`}
-                            >
-                              {spd}x
-                            </button>
-                          ))}
                         </div>
                       </div>
 
                       {/* At-a-Glance Violation Banner */}
                       <div
-                        className={`rounded-lg border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                        className={`rounded-lg border p-3.5 flex flex-wrap items-center justify-between gap-2 text-[13px] ${
                           selectedSummary.hasExceeded
                             ? 'bg-rose-50 border-rose-200 text-rose-800'
                             : 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -1446,7 +1451,7 @@ export default function ProctoringRecordingsPage() {
                             {selectedBreakdown.map((item) => (
                               <span
                                 key={item.type}
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                className={`px-2.5 py-0.5 rounded-md text-[12px] font-medium border ${
                                   selectedSummary.hasExceeded
                                     ? 'bg-white text-rose-700 border-rose-200'
                                     : 'bg-white text-emerald-700 border-emerald-200'
@@ -1462,99 +1467,137 @@ export default function ProctoringRecordingsPage() {
 
                     {/* Side-by-Side Videos */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2 shadow-xs">
-                        <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                          <span className="flex items-center gap-1.5">
-                            <Monitor size={14} className="text-indigo-600" />
+                      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
+                        <div className="flex items-center justify-between text-[13px] font-semibold text-slate-800">
+                          <span className="flex items-center gap-2">
+                            <Monitor size={15} className="text-slate-600" />
                             Exam Screen Recording
                           </span>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] text-slate-500">
-                              {formatBytes(activeSession.screenSize)}
-                            </span>
-                            {viewer?.canDelete && activeSession.screenFile && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDeleteTarget({
-                                    mode: 'file',
-                                    sessionId: activeSession.sessionId,
-                                    kind: 'screen',
-                                    title: 'Delete Exam Screen Recording',
-                                    description: `Delete screen recording file (${formatBytes(activeSession.screenSize)}) for ${activeSession.learnerName} from the server.`,
-                                    bytesToFree: activeSession.screenSize,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer"
-                                title="Delete screen video from server"
-                              >
-                                <Trash2 size={11} />
-                                Delete
-                              </button>
-                            )}
-                          </div>
+                          {viewer?.canDelete && (
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-[12px] font-medium text-slate-500">
+                                {formatBytes(activeSession.screenSize)}
+                              </span>
+                              {activeSession.screenFile && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      mode: 'file',
+                                      sessionId: activeSession.sessionId,
+                                      kind: 'screen',
+                                      title: 'Delete Exam Screen Recording',
+                                      description: `Delete screen recording file (${formatBytes(activeSession.screenSize)}) for ${activeSession.learnerName} from the server.`,
+                                      bytesToFree: activeSession.screenSize,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[12px] font-medium text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer"
+                                  title="Delete screen video from server"
+                                >
+                                  <Trash2 size={12} />
+                                  Delete
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                         {activeSession.screenFile ? (
-                          <video
-                            key={activeSession.screenFile}
-                            ref={screenVideoRef}
-                            controls
-                            preload="auto"
-                            playsInline
-                            className="w-full rounded-lg bg-black aspect-video"
-                            src={`/compiler/api/proctoring/recording/${activeSession.screenFile}`}
-                          />
+                          <div className="relative">
+                            <video
+                              key={activeSession.screenFile}
+                              ref={screenVideoRef}
+                              controls
+                              preload="auto"
+                              playsInline
+                              onLoadedMetadata={(e) => {
+                                e.currentTarget.playbackRate = playbackRate;
+                              }}
+                              className="w-full rounded-lg bg-black aspect-video"
+                              src={`/compiler/api/proctoring/recording/${activeSession.screenFile}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const speeds = [1, 1.5, 2, 4];
+                                const next = speeds[(speeds.indexOf(playbackRate) + 1) % speeds.length];
+                                applySpeed(next);
+                              }}
+                              className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-md bg-slate-900/75 hover:bg-slate-900/95 text-white text-[12px] font-semibold backdrop-blur-xs border border-white/15 cursor-pointer"
+                              title="Change playback speed"
+                            >
+                              {playbackRate}x
+                            </button>
+                          </div>
                         ) : (
-                          <div className="aspect-video rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs text-slate-500">
+                          <div className="aspect-video rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-[13px] text-slate-500">
                             No screen recording available
                           </div>
                         )}
                       </div>
 
-                      <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2 shadow-xs">
-                        <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                          <span className="flex items-center gap-1.5">
-                            <Camera size={14} className="text-emerald-600" />
+                      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
+                        <div className="flex items-center justify-between text-[13px] font-semibold text-slate-800">
+                          <span className="flex items-center gap-2">
+                            <Camera size={15} className="text-slate-600" />
                             Webcam Recording
                           </span>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] text-slate-500">
-                              {formatBytes(activeSession.webcamSize)}
-                            </span>
-                            {viewer?.canDelete && activeSession.webcamFile && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDeleteTarget({
-                                    mode: 'file',
-                                    sessionId: activeSession.sessionId,
-                                    kind: 'webcam',
-                                    title: 'Delete Webcam Recording',
-                                    description: `Delete webcam recording file (${formatBytes(activeSession.webcamSize)}) for ${activeSession.learnerName} from the server.`,
-                                    bytesToFree: activeSession.webcamSize,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer"
-                                title="Delete webcam video from server"
-                              >
-                                <Trash2 size={11} />
-                                Delete
-                              </button>
-                            )}
-                          </div>
+                          {viewer?.canDelete && (
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-[12px] font-medium text-slate-500">
+                                {formatBytes(activeSession.webcamSize)}
+                              </span>
+                              {activeSession.webcamFile && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      mode: 'file',
+                                      sessionId: activeSession.sessionId,
+                                      kind: 'webcam',
+                                      title: 'Delete Webcam Recording',
+                                      description: `Delete webcam recording file (${formatBytes(activeSession.webcamSize)}) for ${activeSession.learnerName} from the server.`,
+                                      bytesToFree: activeSession.webcamSize,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[12px] font-medium text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer"
+                                  title="Delete webcam video from server"
+                                >
+                                  <Trash2 size={12} />
+                                  Delete
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                         {activeSession.webcamFile ? (
-                          <video
-                            key={activeSession.webcamFile}
-                            ref={webcamVideoRef}
-                            controls
-                            preload="auto"
-                            playsInline
-                            className="w-full rounded-lg bg-black aspect-video"
-                            src={`/compiler/api/proctoring/recording/${activeSession.webcamFile}`}
-                          />
+                          <div className="relative">
+                            <video
+                              key={activeSession.webcamFile}
+                              ref={webcamVideoRef}
+                              controls
+                              preload="auto"
+                              playsInline
+                              onLoadedMetadata={(e) => {
+                                e.currentTarget.playbackRate = playbackRate;
+                              }}
+                              className="w-full rounded-lg bg-black aspect-video"
+                              src={`/compiler/api/proctoring/recording/${activeSession.webcamFile}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const speeds = [1, 1.5, 2, 4];
+                                const next = speeds[(speeds.indexOf(playbackRate) + 1) % speeds.length];
+                                applySpeed(next);
+                              }}
+                              className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-md bg-slate-900/75 hover:bg-slate-900/95 text-white text-[12px] font-semibold backdrop-blur-xs border border-white/15 cursor-pointer"
+                              title="Change playback speed"
+                            >
+                              {playbackRate}x
+                            </button>
+                          </div>
                         ) : (
-                          <div className="aspect-video rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs text-slate-500">
+                          <div className="aspect-video rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-[13px] text-slate-500">
                             No webcam recording available
                           </div>
                         )}
@@ -1562,17 +1605,17 @@ export default function ProctoringRecordingsPage() {
                     </div>
 
                     {/* Violation Timeline */}
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                        <div className="flex items-center gap-2 text-[14px] font-semibold text-slate-900">
                           <ShieldAlert
-                            size={14}
+                            size={16}
                             className={selectedSummary.hasExceeded ? 'text-rose-600' : 'text-emerald-600'}
                           />
                           Cheating &amp; Violation Timeline ({selectedSummary.count} / {selectedSummary.limit})
                         </div>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          className={`text-[12px] font-semibold px-2.5 py-0.5 rounded-md border ${
                             selectedSummary.hasExceeded
                               ? 'bg-rose-50 text-rose-700 border-rose-200'
                               : 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -1583,11 +1626,11 @@ export default function ProctoringRecordingsPage() {
                       </div>
 
                       {activeSession.violations.length === 0 ? (
-                        <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                        <p className="text-[13px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3.5 py-2.5">
                           No violations flagged during this session.
                         </p>
                       ) : (
-                        <div className="space-y-2 max-h-56 overflow-y-auto">
+                        <div className="space-y-2 max-h-60 overflow-y-auto">
                           {activeSession.violations.map((v, i) => {
                             const offsetSec = formatOffsetSeconds(activeSession.startTime, v.timestamp);
                             return (
@@ -1595,23 +1638,23 @@ export default function ProctoringRecordingsPage() {
                                 key={i}
                                 type="button"
                                 onClick={() => jumpToSeconds(offsetSec)}
-                                className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors cursor-pointer"
+                                className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors cursor-pointer"
                               >
-                                <div className="flex items-center gap-2.5">
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-xs font-semibold">
-                                    <Play size={10} />
+                                <div className="flex items-center gap-3">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 text-white font-mono text-[12px] font-semibold">
+                                    <Play size={11} />
                                     {formatMMSS(offsetSec)}
                                   </span>
                                   <div>
-                                    <div className="text-xs font-semibold text-rose-700">
+                                    <div className="text-[13px] font-semibold text-rose-700">
                                       {v.type}
                                     </div>
                                     {v.details && (
-                                      <div className="text-[11px] text-slate-600">{v.details}</div>
+                                      <div className="text-[12px] text-slate-600">{v.details}</div>
                                     )}
                                   </div>
                                 </div>
-                                <span className="text-[10px] text-slate-500">Click to jump</span>
+                                <span className="text-[12px] font-medium text-slate-500">Click to jump</span>
                               </button>
                             );
                           })}
@@ -1621,16 +1664,16 @@ export default function ProctoringRecordingsPage() {
 
                     {/* Soft AI Attention & Distraction Flags */}
                     {activeSession.attentionFlags && activeSession.attentionFlags.length > 0 && (
-                      <div className="bg-white border border-amber-200 rounded-xl p-4 space-y-3 shadow-xs">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800">
-                          <AlertTriangle size={14} className="text-amber-600" />
+                      <div className="bg-white border border-amber-200 rounded-xl p-5 space-y-3">
+                        <div className="flex items-center gap-2 text-[14px] font-semibold text-amber-900">
+                          <AlertTriangle size={16} className="text-amber-600" />
                           AI Attention &amp; Gaze Flags ({activeSession.attentionFlags.length})
-                          <span className="text-[10px] font-normal normal-case text-slate-500">
+                          <span className="text-[12px] font-normal text-slate-500">
                             (Soft review notes — not counted as exam violations)
                           </span>
                         </div>
 
-                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                        <div className="space-y-2 max-h-52 overflow-y-auto">
                           {activeSession.attentionFlags.map((flag, i) => {
                             const offsetSec = formatOffsetSeconds(activeSession.startTime, flag.timestamp);
                             return (
@@ -1638,23 +1681,23 @@ export default function ProctoringRecordingsPage() {
                                 key={i}
                                 type="button"
                                 onClick={() => jumpToSeconds(offsetSec)}
-                                className="w-full flex items-center justify-between p-2.5 rounded-lg bg-amber-50/40 hover:bg-amber-50 border border-amber-200 text-left transition-colors cursor-pointer"
+                                className="w-full flex items-center justify-between p-3 rounded-lg bg-amber-50/40 hover:bg-amber-50 border border-amber-200 text-left transition-colors cursor-pointer"
                               >
-                                <div className="flex items-center gap-2.5">
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-xs font-semibold">
-                                    <Play size={10} />
+                                <div className="flex items-center gap-3">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 font-mono text-[12px] font-semibold">
+                                    <Play size={11} />
                                     {formatMMSS(offsetSec)}
                                   </span>
                                   <div>
-                                    <div className="text-xs font-semibold text-amber-900">
+                                    <div className="text-[13px] font-semibold text-amber-900">
                                       {flag.type}
                                     </div>
                                     {flag.details && (
-                                      <div className="text-[11px] text-slate-600">{flag.details}</div>
+                                      <div className="text-[12px] text-slate-600">{flag.details}</div>
                                     )}
                                   </div>
                                 </div>
-                                <span className="text-[10px] text-slate-500">Click to jump</span>
+                                <span className="text-[12px] font-medium text-slate-500">Click to jump</span>
                               </button>
                             );
                           })}
@@ -1664,19 +1707,19 @@ export default function ProctoringRecordingsPage() {
 
                     {/* Submitted Code Snapshot */}
                     {activeSession.submittedCode && (
-                      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 shadow-xs">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                          <Code2 size={14} className="text-indigo-600" />
+                      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5">
+                        <div className="flex items-center gap-2 text-[14px] font-semibold text-slate-900">
+                          <Code2 size={16} className="text-slate-600" />
                           Submitted Code
                         </div>
-                        <pre className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 overflow-x-auto max-h-64 whitespace-pre-wrap">
+                        <pre className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-[13px] font-mono text-slate-800 overflow-x-auto max-h-64 whitespace-pre-wrap">
                           {activeSession.submittedCode}
                         </pre>
                       </div>
                     )}
                   </>
                 ) : (
-                  <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-500 text-sm shadow-xs">
+                  <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-500 text-[14px]">
                     Select a recorded session on the left to review video &amp; violations.
                   </div>
                 )}
@@ -1695,13 +1738,13 @@ export default function ProctoringRecordingsPage() {
           aria-modal="true"
         >
           <div
-            className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-rose-50/70">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-rose-50/60">
               <div className="flex items-center gap-2 text-rose-800">
                 <Trash2 size={16} className="text-rose-600" />
-                <h3 className="text-sm font-bold">{deleteTarget.title}</h3>
+                <h3 className="text-[15px] font-semibold">{deleteTarget.title}</h3>
               </div>
               <button
                 type="button"
@@ -1714,21 +1757,21 @@ export default function ProctoringRecordingsPage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-3 text-xs text-slate-700">
+            <div className="p-5 space-y-3 text-[13px] text-slate-700">
               <p>{deleteTarget.description}</p>
               <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">
                 Safe cleanup: Student scores, code submissions, and violation logs are kept intact — only the video files on server disk ({formatBytes(deleteTarget.bytesToFree)}) will be removed.
               </div>
             </div>
 
-            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={isDeleting}
                 onClick={() => setDeleteTarget(null)}
-                className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs cursor-pointer"
+                className="border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-[13px] cursor-pointer"
               >
                 Cancel
               </Button>
@@ -1737,9 +1780,9 @@ export default function ProctoringRecordingsPage() {
                 size="sm"
                 disabled={isDeleting}
                 onClick={confirmDelete}
-                className="bg-rose-600 hover:bg-rose-700 text-white text-xs gap-1.5 cursor-pointer"
+                className="bg-rose-600 hover:bg-rose-700 text-white text-[13px] gap-1.5 cursor-pointer"
               >
-                <Trash2 size={12} />
+                <Trash2 size={13} />
                 {isDeleting ? 'Deleting...' : 'Delete Videos'}
               </Button>
             </div>

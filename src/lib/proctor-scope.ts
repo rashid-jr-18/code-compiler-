@@ -198,6 +198,18 @@ export function resolveSessionIdentity(sessionId: string): {
   };
 }
 
+export const SEEDED_DEMO_COURSE_IDS = new Set(['crs_cs101', 'crs_cs202']);
+export const SEEDED_DEMO_ASSIGNMENT_IDS = new Set(['asg_cs101_a1', 'asg_cs202_a1']);
+
+/**
+ * Returns true when an assignment or course originates from the built-in local CS101/CS202 demo seeds.
+ */
+export function isSeededDemoAssignment(assignmentId?: string, courseId?: string): boolean {
+  if (assignmentId && SEEDED_DEMO_ASSIGNMENT_IDS.has(assignmentId)) return true;
+  if (courseId && SEEDED_DEMO_COURSE_IDS.has(courseId)) return true;
+  return false;
+}
+
 export function isViewerAllowedForCourse(viewer: ProctorViewerScope, courseId?: string): boolean {
   if (viewer.unrestricted) return true;
   if (!courseId) return false;

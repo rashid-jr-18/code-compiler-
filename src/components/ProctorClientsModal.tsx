@@ -540,14 +540,14 @@ export default function ProctorClientsModal({
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
               <Building2 size={19} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">
-                College &amp; Client Access Manager (Master Admin)
+              <h2 className="text-[16px] font-semibold text-slate-900">
+                College &amp; Client Access Manager
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-[13px] text-slate-500">
                 Create isolated Read-Only logins per college, control course visibility, and monitor audit logs.
               </p>
             </div>
@@ -581,49 +581,49 @@ export default function ProctorClientsModal({
             <button
               type="button"
               onClick={() => setActiveTab('CLIENTS')}
-              className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-2.5 text-[13px] font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'CLIENTS'
-                  ? 'border-indigo-600 text-indigo-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
-              <Building2 size={13} />
+              <Building2 size={14} />
               Colleges &amp; Logins ({clients.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('ADMINS')}
-              className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-2.5 text-[13px] font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'ADMINS'
-                  ? 'border-indigo-600 text-indigo-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
-              <Shield size={13} />
+              <Shield size={14} />
               Proctor Admins ({admins.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('COURSES')}
-              className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-2.5 text-[13px] font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'COURSES'
-                  ? 'border-indigo-600 text-indigo-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
-              <BookOpen size={13} />
+              <BookOpen size={14} />
               Course Privacy Map ({courses.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('AUDIT')}
-              className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-2.5 text-[13px] font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'AUDIT'
-                  ? 'border-indigo-600 text-indigo-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
-              <History size={13} />
+              <History size={14} />
               Security Audit Log ({auditLogs.length})
             </button>
           </div>
@@ -637,9 +637,9 @@ export default function ProctorClientsModal({
                 setEditingClient(null);
                 setResetTarget(null);
               }}
-              className="mb-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5 cursor-pointer"
+              className="mb-2 bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-medium gap-1.5 cursor-pointer"
             >
-              <Plus size={13} />
+              <Plus size={14} />
               {showCreateForm ? 'Close Form' : 'Add College / Client'}
             </Button>
           )}
@@ -651,9 +651,9 @@ export default function ProctorClientsModal({
                 setShowCreateAdminForm((v) => !v);
                 setAdminResetTarget(null);
               }}
-              className="mb-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5 cursor-pointer"
+              className="mb-2 bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-medium gap-1.5 cursor-pointer"
             >
-              <Plus size={13} />
+              <Plus size={14} />
               {showCreateAdminForm ? 'Close Form' : 'Add Proctor Admin'}
             </Button>
           )}
@@ -687,10 +687,10 @@ export default function ProctorClientsModal({
 
           {/* Newly Issued Credentials Card */}
           {issuedCredentials && (
-            <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-2.5">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
-                  <KeyRound size={14} className="text-indigo-600" />
+                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900">
+                  <KeyRound size={15} className="text-slate-700" />
                   Share Credentials with {issuedCredentials.organizationName} (Shown Once Only)
                 </div>
                 <div className="flex items-center gap-2">
@@ -698,31 +698,31 @@ export default function ProctorClientsModal({
                     type="button"
                     size="sm"
                     onClick={copyCredentialsText}
-                    className="h-7 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] gap-1 cursor-pointer"
+                    className="h-8 px-3 bg-slate-900 hover:bg-slate-800 text-white text-[12px] gap-1.5 cursor-pointer"
                   >
-                    {copiedCreds ? <Check size={11} /> : <Copy size={11} />}
+                    {copiedCreds ? <Check size={12} /> : <Copy size={12} />}
                     {copiedCreds ? 'Copied' : 'Copy Details'}
                   </Button>
                   <button
                     type="button"
                     onClick={() => setIssuedCredentials(null)}
-                    className="text-indigo-500 hover:text-indigo-800 cursor-pointer"
+                    className="text-slate-500 hover:text-slate-800 cursor-pointer"
                   >
-                    <X size={14} />
+                    <X size={15} />
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-white border border-indigo-100 rounded-lg p-3 font-mono">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[13px] bg-white border border-slate-200 rounded-lg p-3 font-mono">
                 <div>
-                  <span className="text-[10px] font-sans text-slate-500 block">Username</span>
+                  <span className="text-[12px] font-sans text-slate-500 block">Username</span>
                   <strong className="text-slate-900">{issuedCredentials.username}</strong>
                 </div>
                 <div>
-                  <span className="text-[10px] font-sans text-slate-500 block">Password</span>
+                  <span className="text-[12px] font-sans text-slate-500 block">Password</span>
                   <strong className="text-slate-900">{issuedCredentials.password}</strong>
                 </div>
                 <div>
-                  <span className="text-[10px] font-sans text-slate-500 block">Permissions</span>
+                  <span className="text-[12px] font-sans text-slate-500 block">Permissions</span>
                   <strong className="text-emerald-700 font-sans">Read-Only (Scoped Courses)</strong>
                 </div>
               </div>
@@ -736,22 +736,22 @@ export default function ProctorClientsModal({
               {showCreateForm && (
                 <form
                   onSubmit={handleCreateClient}
-                  className="bg-white border border-indigo-200 rounded-xl p-4 sm:p-5 space-y-4 shadow-xs"
+                  className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
                 >
                   <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <Plus size={15} className="text-indigo-600" />
+                    <h3 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2">
+                      <Plus size={16} className="text-slate-700" />
                       Create New College / Client Login
                     </h3>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                      <Lock size={10} />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[12px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                      <Lock size={12} />
                       Strictly Read-Only Access
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
                         College / University Name <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -760,11 +760,11 @@ export default function ProctorClientsModal({
                         value={orgName}
                         onChange={(e) => setOrgName(e.target.value)}
                         placeholder="e.g. XYZ Engineering College (Testing)"
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
                         Portal Username <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -773,12 +773,12 @@ export default function ProctorClientsModal({
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         placeholder="e.g. xyz_college_proctor"
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
                         Contact Person
                       </label>
                       <input
@@ -786,11 +786,11 @@ export default function ProctorClientsModal({
                         value={contactName}
                         onChange={(e) => setContactName(e.target.value)}
                         placeholder="e.g. Dr. Kumar (HOD CSE)"
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
                         Contact Email
                       </label>
                       <input
@@ -798,15 +798,15 @@ export default function ProctorClientsModal({
                         value={contactEmail}
                         onChange={(e) => setContactEmail(e.target.value)}
                         placeholder="e.g. proctor@college.edu"
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-semibold text-slate-700">
+                        <label className="text-[13px] font-medium text-slate-700">
                           Password (min 8 chars) <span className="text-rose-500">*</span>
                         </label>
                         <button
@@ -815,7 +815,7 @@ export default function ProctorClientsModal({
                             setPassword(generateStrongPassword());
                             setShowPassword(true);
                           }}
-                          className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                          className="text-[12px] font-medium text-slate-800 hover:underline cursor-pointer"
                         >
                           Generate Strong
                         </button>
@@ -828,20 +828,20 @@ export default function ProctorClientsModal({
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="Letters + numbers/symbols"
-                          className="w-full pl-3 pr-9 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-full pl-3 pr-9 py-2 text-[13px] bg-white border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((v) => !v)}
                           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                         >
-                          {showPassword ? <EyeOff size={13} /> : <Eye size={13} />}
+                          {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                         </button>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
                         Internal Admin Notes
                       </label>
                       <input
@@ -849,29 +849,29 @@ export default function ProctorClientsModal({
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="e.g. UAT pilot batch / expiry details"
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                       />
                     </div>
                   </div>
 
                   {/* Assign Courses */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
                       Assign Visible Courses ({selectedCourseIds.length} selected){' '}
                       <span className="text-rose-500">*</span>
                     </label>
-                    <p className="text-[11px] text-slate-500 mb-2">
-                      Only checked courses will be visible to this college. Unchecked courses (such as your internal demo/testing courses) remain completely hidden.
+                    <p className="text-[12px] text-slate-500 mb-2">
+                      Only checked courses will be visible to this college. Unchecked courses remain completely hidden.
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
                       {courses.map((crs) => {
                         const checked = selectedCourseIds.includes(crs.id);
                         return (
                           <label
                             key={crs.id}
-                            className={`flex items-start gap-2.5 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                            className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-[13px] cursor-pointer transition-colors ${
                               checked
-                                ? 'bg-indigo-50 border-indigo-400 text-indigo-950'
+                                ? 'bg-slate-100 border-slate-400 text-slate-900'
                                 : 'bg-white border-slate-200 hover:border-slate-300'
                             }`}
                           >
@@ -881,11 +881,11 @@ export default function ProctorClientsModal({
                               onChange={() =>
                                 toggleCourseSelection(crs.id, selectedCourseIds, setSelectedCourseIds)
                               }
-                              className="mt-0.5 accent-indigo-600 cursor-pointer"
+                              className="mt-1 accent-slate-900 cursor-pointer"
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="font-semibold truncate">{crs.title}</div>
-                              <div className="text-[10px] text-slate-500">
+                              <div className="font-medium truncate">{crs.title}</div>
+                              <div className="text-[12px] text-slate-500">
                                 {crs.assignmentCount} assessments • {crs.recordingCount} recordings ({formatBytes(crs.videoBytes)})
                               </div>
                             </div>
@@ -896,7 +896,7 @@ export default function ProctorClientsModal({
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[12px] text-slate-500">
                       Passwords are hashed using salted <code className="font-mono">scrypt</code> — clients cannot delete videos or create other colleges.
                     </span>
                     <div className="flex items-center gap-2">
@@ -905,7 +905,7 @@ export default function ProctorClientsModal({
                         variant="outline"
                         size="sm"
                         onClick={() => setShowCreateForm(false)}
-                        className="text-xs cursor-pointer"
+                        className="text-[13px] cursor-pointer"
                       >
                         Cancel
                       </Button>
@@ -913,7 +913,7 @@ export default function ProctorClientsModal({
                         type="submit"
                         size="sm"
                         disabled={submitting || selectedCourseIds.length === 0}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs cursor-pointer"
+                        className="bg-slate-900 hover:bg-slate-800 text-white text-[13px] cursor-pointer"
                       >
                         {submitting ? 'Creating...' : 'Create Client Account'}
                       </Button>
@@ -965,26 +965,26 @@ export default function ProctorClientsModal({
                               </span>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                              <span className="font-mono font-semibold text-indigo-700">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600">
+                              <span className="font-mono font-semibold text-slate-900">
                                 @{client.username}
                               </span>
                               {client.contactName && (
                                 <span className="inline-flex items-center gap-1">
-                                  <UserIcon size={11} className="text-slate-400" />
+                                  <UserIcon size={12} className="text-slate-400" />
                                   {client.contactName}
                                 </span>
                               )}
                               {client.contactEmail && (
                                 <span className="inline-flex items-center gap-1">
-                                  <Mail size={11} className="text-slate-400" />
+                                  <Mail size={12} className="text-slate-400" />
                                   {client.contactEmail}
                                 </span>
                               )}
                               <span>
                                 {client.totalRecordings} sessions ({formatBytes(client.totalVideoBytes)})
                               </span>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-[12px] text-slate-500">
                                 {client.lastLoginAt
                                   ? `Last login: ${new Date(client.lastLoginAt).toLocaleString()}`
                                   : 'Never logged in'}
@@ -992,20 +992,20 @@ export default function ProctorClientsModal({
                             </div>
 
                             {client.notes && (
-                              <p className="text-[11px] text-slate-500 italic">{client.notes}</p>
+                              <p className="text-[12px] text-slate-500 italic">{client.notes}</p>
                             )}
 
                             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                              <span className="text-[11px] font-semibold text-slate-500">
+                              <span className="text-[12px] font-medium text-slate-500">
                                 Assigned Courses:
                               </span>
                               {client.assignedCourses.length === 0 ? (
-                                <span className="text-[11px] text-rose-600">None assigned</span>
+                                <span className="text-[12px] text-rose-600">None assigned</span>
                               ) : (
                                 client.assignedCourses.map((crs) => (
                                   <span
                                     key={crs.id}
-                                    className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-medium"
+                                    className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[12px] font-medium"
                                   >
                                     {crs.title}
                                   </span>
@@ -1023,9 +1023,9 @@ export default function ProctorClientsModal({
                                 onFilterByClient(client.id);
                                 onClose();
                               }}
-                              className="h-7 px-2.5 text-[11px] border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 gap-1 cursor-pointer"
+                              className="h-8 px-2.5 text-[12px] border-slate-900 bg-slate-900 text-white hover:bg-slate-800 gap-1 cursor-pointer"
                             >
-                              <Filter size={11} />
+                              <Filter size={12} />
                               View Videos
                             </Button>
                             <Button
@@ -1147,9 +1147,9 @@ export default function ProctorClientsModal({
                                   return (
                                     <label
                                       key={crs.id}
-                                      className={`flex items-center gap-2 p-1.5 rounded border text-xs cursor-pointer ${
+                                      className={`flex items-center gap-2 p-2 rounded-lg border text-[13px] cursor-pointer ${
                                         checked
-                                          ? 'bg-indigo-50 border-indigo-400 text-indigo-950'
+                                          ? 'bg-slate-100 border-slate-400 text-slate-900'
                                           : 'bg-white border-slate-200'
                                       }`}
                                     >
@@ -1159,7 +1159,7 @@ export default function ProctorClientsModal({
                                         onChange={() =>
                                           toggleCourseSelection(crs.id, editCourseIds, setEditCourseIds)
                                         }
-                                        className="accent-indigo-600 cursor-pointer"
+                                        className="accent-slate-900 cursor-pointer"
                                       />
                                       <span className="truncate font-medium">{crs.title}</span>
                                     </label>
@@ -1174,7 +1174,7 @@ export default function ProctorClientsModal({
                                 size="sm"
                                 variant="outline"
                                 onClick={() => setEditingClient(null)}
-                                className="h-7 text-xs cursor-pointer"
+                                className="h-8 text-[12px] cursor-pointer"
                               >
                                 Cancel
                               </Button>
@@ -1182,7 +1182,7 @@ export default function ProctorClientsModal({
                                 type="submit"
                                 size="sm"
                                 disabled={submitting || editCourseIds.length === 0}
-                                className="h-7 bg-indigo-600 hover:bg-indigo-700 text-white text-xs cursor-pointer"
+                                className="h-8 bg-slate-900 hover:bg-slate-800 text-white text-[12px] cursor-pointer"
                               >
                                 Save Changes
                               </Button>
@@ -1210,7 +1210,7 @@ export default function ProctorClientsModal({
                               <button
                                 type="button"
                                 onClick={() => setResetPassword(generateStrongPassword())}
-                                className="text-[11px] font-semibold text-indigo-700 hover:underline cursor-pointer whitespace-nowrap"
+                                className="text-[12px] font-medium text-slate-800 hover:underline cursor-pointer whitespace-nowrap"
                               >
                                 Regenerate
                               </button>
@@ -1247,23 +1247,23 @@ export default function ProctorClientsModal({
           {/* TAB 2: MASTER PROCTOR ADMINS (DB-BACKED) */}
           {activeTab === 'ADMINS' && (
             <div className="space-y-4">
-              <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3.5 text-xs text-indigo-900">
-                <strong>Database-Backed Admin Credentials:</strong> Master &amp; team proctoring admins are stored securely in <code className="font-mono bg-white/80 px-1 rounded">data/local_db.json</code> with salted scrypt hashes. You can update your own password or create separate logins for staff managing recordings and college clients.
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-[13px] text-slate-700">
+                <strong>Database-Backed Admin Credentials:</strong> Master &amp; team proctoring admins are stored securely in <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200">data/local_db.json</code> with salted scrypt hashes. You can update your own password or create separate logins for staff managing recordings and college clients.
               </div>
 
               {showCreateAdminForm && (
                 <form
                   onSubmit={handleCreateAdmin}
-                  className="bg-white border border-indigo-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-4"
+                  className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
                 >
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Shield size={15} className="text-indigo-600" />
+                  <h3 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2">
+                    <Shield size={16} className="text-slate-700" />
                     Create Proctor Admin Account
                   </h3>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      <label className="block text-[12px] font-medium text-slate-700 mb-1">
                         Display Name <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -1272,11 +1272,11 @@ export default function ProctorClientsModal({
                         value={adminName}
                         onChange={(e) => setAdminName(e.target.value)}
                         placeholder="e.g., Examination Controller"
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      <label className="block text-[12px] font-medium text-slate-700 mb-1">
                         Login Username <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -1285,11 +1285,11 @@ export default function ProctorClientsModal({
                         value={adminUsername}
                         onChange={(e) => setAdminUsername(e.target.value)}
                         placeholder="e.g., exam_admin"
-                        className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 text-[13px] font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      <label className="block text-[12px] font-medium text-slate-700 mb-1">
                         Password (min 8 chars) <span className="text-rose-500">*</span>
                       </label>
                       <div className="flex gap-1.5">
@@ -1301,14 +1301,14 @@ export default function ProctorClientsModal({
                             value={adminPassword}
                             onChange={(e) => setAdminPassword(e.target.value)}
                             placeholder="Strong password"
-                            className="w-full pl-3 pr-8 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full pl-3 pr-8 py-2 text-[13px] font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
                           />
                           <button
                             type="button"
                             onClick={() => setShowAdminPassword((v) => !v)}
                             className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                           >
-                            {showAdminPassword ? <EyeOff size={13} /> : <Eye size={13} />}
+                            {showAdminPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                           </button>
                         </div>
                         <Button
@@ -1319,7 +1319,7 @@ export default function ProctorClientsModal({
                             setAdminPassword(generateStrongPassword());
                             setShowAdminPassword(true);
                           }}
-                          className="h-[30px] text-[11px] px-2.5 border-slate-300 cursor-pointer shrink-0"
+                          className="h-[38px] text-[12px] px-3 border-slate-200 cursor-pointer shrink-0"
                         >
                           Generate
                         </Button>
@@ -1333,7 +1333,7 @@ export default function ProctorClientsModal({
                       variant="outline"
                       size="sm"
                       onClick={() => setShowCreateAdminForm(false)}
-                      className="text-xs cursor-pointer"
+                      className="text-[13px] cursor-pointer"
                     >
                       Cancel
                     </Button>
@@ -1341,7 +1341,7 @@ export default function ProctorClientsModal({
                       type="submit"
                       size="sm"
                       disabled={submitting}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs cursor-pointer"
+                      className="bg-slate-900 hover:bg-slate-800 text-white text-[13px] cursor-pointer"
                     >
                       {submitting ? 'Creating...' : 'Create Proctor Admin'}
                     </Button>
@@ -1364,7 +1364,7 @@ export default function ProctorClientsModal({
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-bold text-slate-900">{admin.name}</span>
                             {admin.isCurrentUser && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              <span className="px-2 py-0.5 rounded-md text-[12px] font-medium bg-slate-100 text-slate-800 border border-slate-200">
                                 Current Session
                               </span>
                             )}
@@ -1457,7 +1457,7 @@ export default function ProctorClientsModal({
                             <button
                               type="button"
                               onClick={() => setAdminResetPassword(generateStrongPassword())}
-                              className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                              className="text-[12px] font-medium text-slate-800 hover:underline cursor-pointer"
                             >
                               Regenerate
                             </button>
@@ -1531,9 +1531,9 @@ export default function ProctorClientsModal({
                               {crs.assignedClients.map((ac) => (
                                 <span
                                   key={ac.id}
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                  className={`px-2.5 py-0.5 rounded-md text-[12px] font-medium border ${
                                     ac.isActive
-                                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                      ? 'bg-slate-100 text-slate-800 border-slate-200'
                                       : 'bg-rose-50 text-rose-700 border-rose-200'
                                   }`}
                                 >

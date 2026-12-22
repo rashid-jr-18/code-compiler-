@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import {
   authorizeProctorViewer,
   getRequestIp,
+  isSeededDemoAssignment,
   isViewerAllowedForCourse,
   RawSessionEvent,
   resolveSessionIdentity,
@@ -320,13 +321,21 @@ export async function GET(req: NextRequest) {
     for (const rec of recordings) {
       assignmentIds.add(rec.assignmentId);
     }
+    const resolveAssignmentCourseId = (asg?: Assignment): string | undefined => {
+      if (!asg) return undefined;
+      if (asg.courseId) return asg.courseId;
+      return asg.containerId ? db.containers.get(asg.containerId)?.courseId : undefined;
+    };
+
     for (const asg of db.assignments.values()) {
-      if (!isCourseVisible(asg.courseId)) continue;
-      const populated = db.getAssignmentById(asg.id);
-      const hasActivity = populated?.learners?.some((l) => l.status !== 'ASSIGNED');
-      if (hasActivity) {
-        assignmentIds.add(asg.id);
+      const resolvedCourseId = resolveAssignmentCourseId(asg);
+      if (!isCourseVisible(resolvedCourseId)) continue;
+      // Hide built-in sample CS101/CS202 demo seeds unless they actually have recordings/sessions,
+      // while always showing all real course assessments (including those with 0 attempts so far).
+      if (!assignmentIds.has(asg.id) && isSeededDemoAssignment(asg.id, resolvedCourseId)) {
+        continue;
       }
+      assignmentIds.add(asg.id);
     }
 
     const assessments: AssessmentSummary[] = [];
@@ -335,9 +344,10 @@ export async function GET(req: NextRequest) {
 
     for (const asgId of assignmentIds) {
       const asg: Assignment | undefined = asgId !== 'Unknown' ? db.getAssignmentById(asgId) : undefined;
-      if (!isCourseVisible(asg?.courseId)) continue;
+      const effectiveCourseId = resolveAssignmentCourseId(asg) || recordings.find((r) => r.assignmentId === asgId)?.courseId;
+      if (!isCourseVisible(effectiveCourseId)) continue;
 
-      const course = asg?.courseId ? db.getCourseById(asg.courseId) : undefined;
+      const course = effectiveCourseId ? db.getCourseById(effectiveCourseId) : undefined;
       const asgRecordings = recordings.filter((r) => r.assignmentId === asgId);
       const limit = asg?.proctoringConfig?.violationLimit || asgRecordings[0]?.violationLimit || 3;
 
@@ -365,6 +375,27 @@ export async function GET(req: NextRequest) {
           hasScreenVideo: false,
           hasWebcamVideo: false,
           submittedAt: latestSub?.submittedAt ? String(latestSub.submittedAt) : undefined,
+        });
+      }
+
+      // Also include any direct submissions whose learner record was missing or still ASSIGNED
+      for (const sub of db.submissions.values()) {
+        if (sub.assignmentId !== asgId || learnerRowsMap.has(sub.learnerId)) continue;
+        const user = resolveLearnerUser(sub.learnerId);
+        learnerRowsMap.set(sub.learnerId, {
+          learnerId: sub.learnerId,
+          learnerName: user?.name || sub.learnerId,
+          learnerEmail: user?.email,
+          status: 'SUBMITTED',
+          score: sub.score,
+          maxPoints: asg?.maxPoints,
+          violationsCount: 0,
+          violationLimit: limit,
+          hasExceeded: false,
+          videoBytes: 0,
+          hasScreenVideo: false,
+          hasWebcamVideo: false,
+          submittedAt: String(sub.submittedAt),
         });
       }
 
@@ -433,7 +464,7 @@ export async function GET(req: NextRequest) {
       assessments.push({
         assignmentId: asgId,
         assignmentTitle: asg?.title || asgRecordings[0]?.assignmentTitle || asgId,
-        courseId: asg?.courseId,
+        courseId: effectiveCourseId,
         courseTitle: course?.title || asgRecordings[0]?.courseTitle,
         maxPoints: asg?.maxPoints,
         dueDate: asg?.dueDate ? String(asg.dueDate) : undefined,
@@ -449,7 +480,8 @@ export async function GET(req: NextRequest) {
 
     assessments.sort((a, b) => {
       if (b.totalVideoBytes !== a.totalVideoBytes) return b.totalVideoBytes - a.totalVideoBytes;
-      return b.attemptedCount - a.attemptedCount;
+      if (b.attemptedCount !== a.attemptedCount) return b.attemptedCount - a.attemptedCount;
+      return a.assignmentTitle.localeCompare(b.assignmentTitle);
     });
 
     const assignedCourses = !viewer.unrestricted

@@ -6,7 +6,12 @@ import {
   validateClientPassword,
   hashProctorPassword,
 } from '@/lib/proctor-auth';
-import { requireSuperAdmin, resolveSessionIdentity } from '@/lib/proctor-scope';
+import {
+  isSeededDemoAssignment,
+  requireSuperAdmin,
+  resolveSessionIdentity,
+  SEEDED_DEMO_COURSE_IDS,
+} from '@/lib/proctor-scope';
 import { db } from '@/lib/db';
 import { ProctorClient } from '@/types';
 
@@ -97,23 +102,37 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  const courses = allCourses.map((crs) => {
-    const st = courseStats.get(crs.id) || { recordingCount: 0, videoBytes: 0 };
-    const assignedClients = rawClients
-      .filter((c) => c.allowedCourseIds.includes(crs.id))
-      .map((c) => ({ id: c.id, organizationName: c.organizationName, isActive: c.isActive }));
+  const courses = allCourses
+    .filter((crs) => {
+      const st = courseStats.get(crs.id);
+      const assignedToClient = rawClients.some((c) => c.allowedCourseIds.includes(crs.id));
+      const hasRealAssignments = db
+        .getAssignmentsByCourse(crs.id)
+        .some((a) => !isSeededDemoAssignment(a.id, a.courseId));
+      return (
+        !SEEDED_DEMO_COURSE_IDS.has(crs.id) ||
+        assignedToClient ||
+        hasRealAssignments ||
+        (st?.recordingCount || 0) > 0
+      );
+    })
+    .map((crs) => {
+      const st = courseStats.get(crs.id) || { recordingCount: 0, videoBytes: 0 };
+      const assignedClients = rawClients
+        .filter((c) => c.allowedCourseIds.includes(crs.id))
+        .map((c) => ({ id: c.id, organizationName: c.organizationName, isActive: c.isActive }));
 
-    return {
-      id: crs.id,
-      title: crs.title,
-      code: crs.code,
-      assignmentCount: db.getAssignmentsByCourse(crs.id).length,
-      recordingCount: st.recordingCount,
-      videoBytes: st.videoBytes,
-      assignedClients,
-      isDemoOnly: assignedClients.length === 0,
-    };
-  });
+      return {
+        id: crs.id,
+        title: crs.title,
+        code: crs.code,
+        assignmentCount: db.getAssignmentsByCourse(crs.id).length,
+        recordingCount: st.recordingCount,
+        videoBytes: st.videoBytes,
+        assignedClients,
+        isDemoOnly: assignedClients.length === 0,
+      };
+    });
 
   const auditLogs = db.getProctorAuditLogs(100);
 

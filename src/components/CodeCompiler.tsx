@@ -268,7 +268,6 @@ export default function CodeCompiler() {
             setActiveTab('stderr');
             toast.error('Compilation failed');
           } else if (pollData.signal === 'SIGKILL' || pollData.signal === 'SIGTERM') {
-          } else if (pollData.signal === 'SIGKILL' || pollData.signal === 'SIGTERM') {
             const timeoutNote =
               pollData.elapsedMs && pollData.elapsedMs < 8000
                 ? 'Execution timed out (5s server wall limit reached while waiting for input). To enable 60s interactive input on the server, run: docker compose up -d piston'
