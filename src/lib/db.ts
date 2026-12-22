@@ -128,6 +128,10 @@ class PersistentDatabase {
           this.persist();
         }
 
+        if (this.purgeRemovedDemoLearners()) {
+          this.persist();
+        }
+
         console.log(`[Local DB] Successfully loaded persistent database from ${this.dbPath} (${this.users.size} users, ${this.courses.size} courses, ${this.containers.size} containers, ${this.questions.size} problems, ${this.communityPosts.size} discussions, ${this.proctoringSessions.size} proctoring sessions)`);
         return;
       } catch (err) {
@@ -135,10 +139,60 @@ class PersistentDatabase {
       }
     }
 
-    // Seed default dataset with 10 users and 2 courses
+    // Seed default dataset
     this.seedDefaultDataset();
     this.seedInitialCommunity();
     this.persist();
+  }
+
+  /**
+   * Removes legacy seeded demo accounts (Alice Johnson, Bob Williams, Charlie Brown)
+   * from loaded databases so they never appear in assessments or rosters.
+   */
+  private purgeRemovedDemoLearners(): boolean {
+    const blockedIds = new Set(['usr_student_alice', 'usr_student_bob', 'usr_student_charlie']);
+    const blockedEmails = new Set([
+      'alice@student.edutech.edu',
+      'bob@student.edutech.edu',
+      'charlie@student.edutech.edu',
+    ]);
+
+    for (const [uid, u] of this.users.entries()) {
+      if (u.email && blockedEmails.has(u.email.trim().toLowerCase())) {
+        blockedIds.add(uid);
+      }
+    }
+
+    let changed = false;
+    for (const uid of blockedIds) {
+      if (this.users.delete(uid)) changed = true;
+      if (this.streaks.delete(uid)) changed = true;
+    }
+    for (const [cmId, cm] of this.courseMembers.entries()) {
+      if (blockedIds.has(cm.userId)) {
+        this.courseMembers.delete(cmId);
+        changed = true;
+      }
+    }
+    for (const [alId, al] of this.assignmentLearners.entries()) {
+      if (blockedIds.has(al.learnerId)) {
+        this.assignmentLearners.delete(alId);
+        changed = true;
+      }
+    }
+    for (const [subId, sub] of this.submissions.entries()) {
+      if (blockedIds.has(sub.learnerId)) {
+        this.submissions.delete(subId);
+        changed = true;
+      }
+    }
+    for (const [sessId, sess] of this.proctoringSessions.entries()) {
+      if (blockedIds.has(sess.learnerId)) {
+        this.proctoringSessions.delete(sessId);
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   private persist() {
@@ -202,37 +256,7 @@ class PersistentDatabase {
         createdAt: now,
         updatedAt: now
       },
-      // 4. Learner 1 (Enrolled in CS101 & CS202)
-      {
-        id: 'usr_student_alice',
-        name: 'Alice Johnson',
-        email: 'alice@student.edutech.edu',
-        role: 'LEARNER',
-        ltiSubject: 'd2l_learner_alice_01',
-        createdAt: now,
-        updatedAt: now
-      },
-      // 5. Learner 2 (Enrolled in CS101)
-      {
-        id: 'usr_student_bob',
-        name: 'Bob Williams',
-        email: 'bob@student.edutech.edu',
-        role: 'LEARNER',
-        ltiSubject: 'd2l_learner_bob_02',
-        createdAt: now,
-        updatedAt: now
-      },
-      // 6. Learner 3 (Enrolled in CS101)
-      {
-        id: 'usr_student_charlie',
-        name: 'Charlie Brown',
-        email: 'charlie@student.edutech.edu',
-        role: 'LEARNER',
-        ltiSubject: 'd2l_learner_charlie_03',
-        createdAt: now,
-        updatedAt: now
-      },
-      // 7. Learner 4 (Enrolled in CS101)
+      // 4. Learner 1 (Enrolled in CS101)
       {
         id: 'usr_student_david',
         name: 'David Miller',
@@ -305,23 +329,17 @@ class PersistentDatabase {
     this.courses.set(course202.id, course202);
 
     // ==========================================
-    // 3. COURSE MEMBERSHIPS (All 7 Learners enrolled in both courses)
+    // 3. COURSE MEMBERSHIPS
     // ==========================================
-    // Course 1 Members: Prof. Turing + 7 Learners
+    // Course 1 Members
     this.courseMembers.set('cm_101_fac', { id: 'cm_101_fac', courseId: course101.id, userId: 'usr_faculty', role: 'FACULTY', user: this.users.get('usr_faculty') });
-    this.courseMembers.set('cm_101_alice', { id: 'cm_101_alice', courseId: course101.id, userId: 'usr_student_alice', role: 'LEARNER', user: this.users.get('usr_student_alice') });
-    this.courseMembers.set('cm_101_bob', { id: 'cm_101_bob', courseId: course101.id, userId: 'usr_student_bob', role: 'LEARNER', user: this.users.get('usr_student_bob') });
-    this.courseMembers.set('cm_101_charlie', { id: 'cm_101_charlie', courseId: course101.id, userId: 'usr_student_charlie', role: 'LEARNER', user: this.users.get('usr_student_charlie') });
     this.courseMembers.set('cm_101_david', { id: 'cm_101_david', courseId: course101.id, userId: 'usr_student_david', role: 'LEARNER', user: this.users.get('usr_student_david') });
     this.courseMembers.set('cm_101_emma', { id: 'cm_101_emma', courseId: course101.id, userId: 'usr_student_emma', role: 'LEARNER', user: this.users.get('usr_student_emma') });
     this.courseMembers.set('cm_101_frank', { id: 'cm_101_frank', courseId: course101.id, userId: 'usr_student_frank', role: 'LEARNER', user: this.users.get('usr_student_frank') });
     this.courseMembers.set('cm_101_grace', { id: 'cm_101_grace', courseId: course101.id, userId: 'usr_student_grace', role: 'LEARNER', user: this.users.get('usr_student_grace') });
 
-    // Course 2 Members: Prof. Lovelace + 7 Learners
+    // Course 2 Members
     this.courseMembers.set('cm_202_fac', { id: 'cm_202_fac', courseId: course202.id, userId: 'usr_faculty_lovelace', role: 'FACULTY', user: this.users.get('usr_faculty_lovelace') });
-    this.courseMembers.set('cm_202_alice', { id: 'cm_202_alice', courseId: course202.id, userId: 'usr_student_alice', role: 'LEARNER', user: this.users.get('usr_student_alice') });
-    this.courseMembers.set('cm_202_bob', { id: 'cm_202_bob', courseId: course202.id, userId: 'usr_student_bob', role: 'LEARNER', user: this.users.get('usr_student_bob') });
-    this.courseMembers.set('cm_202_charlie', { id: 'cm_202_charlie', courseId: course202.id, userId: 'usr_student_charlie', role: 'LEARNER', user: this.users.get('usr_student_charlie') });
     this.courseMembers.set('cm_202_david', { id: 'cm_202_david', courseId: course202.id, userId: 'usr_student_david', role: 'LEARNER', user: this.users.get('usr_student_david') });
     this.courseMembers.set('cm_202_emma', { id: 'cm_202_emma', courseId: course202.id, userId: 'usr_student_emma', role: 'LEARNER', user: this.users.get('usr_student_emma') });
     this.courseMembers.set('cm_202_frank', { id: 'cm_202_frank', courseId: course202.id, userId: 'usr_student_frank', role: 'LEARNER', user: this.users.get('usr_student_frank') });
@@ -430,45 +448,7 @@ class PersistentDatabase {
     };
     this.assignments.set(asg1.id, asg1);
 
-    // Initial student states in Course 1 (All 7 Learners)
-    this.assignmentLearners.set('al_101_alice', {
-      id: 'al_101_alice',
-      assignmentId: asg1.id,
-      learnerId: 'usr_student_alice',
-      status: 'SUBMITTED',
-      score: 100,
-      reviewed: true,
-      reviewedAt: now,
-      reviewedBy: 'usr_faculty',
-      exported: false,
-      learner: this.users.get('usr_student_alice'),
-      createdAt: now
-    });
-
-    this.assignmentLearners.set('al_101_bob', {
-      id: 'al_101_bob',
-      assignmentId: asg1.id,
-      learnerId: 'usr_student_bob',
-      status: 'SUBMITTED',
-      score: 70,
-      reviewed: false,
-      exported: false,
-      learner: this.users.get('usr_student_bob'),
-      createdAt: now
-    });
-
-    this.assignmentLearners.set('al_101_charlie', {
-      id: 'al_101_charlie',
-      assignmentId: asg1.id,
-      learnerId: 'usr_student_charlie',
-      status: 'SUBMITTED',
-      score: 50,
-      reviewed: false,
-      exported: false,
-      learner: this.users.get('usr_student_charlie'),
-      createdAt: now
-    });
-
+    // Initial student states in Course 1
     this.assignmentLearners.set('al_101_david', {
       id: 'al_101_david',
       assignmentId: asg1.id,
@@ -558,45 +538,7 @@ class PersistentDatabase {
     };
     this.assignments.set(asg2.id, asg2);
 
-    // Initial student states in Course 2 (All 7 Learners)
-    this.assignmentLearners.set('al_202_alice', {
-      id: 'al_202_alice',
-      assignmentId: asg2.id,
-      learnerId: 'usr_student_alice',
-      status: 'SUBMITTED',
-      score: 85,
-      reviewed: true,
-      reviewedAt: now,
-      reviewedBy: 'usr_faculty_lovelace',
-      exported: false,
-      learner: this.users.get('usr_student_alice'),
-      createdAt: now
-    });
-
-    this.assignmentLearners.set('al_202_bob', {
-      id: 'al_202_bob',
-      assignmentId: asg2.id,
-      learnerId: 'usr_student_bob',
-      status: 'ASSIGNED',
-      score: 0,
-      reviewed: false,
-      exported: false,
-      learner: this.users.get('usr_student_bob'),
-      createdAt: now
-    });
-
-    this.assignmentLearners.set('al_202_charlie', {
-      id: 'al_202_charlie',
-      assignmentId: asg2.id,
-      learnerId: 'usr_student_charlie',
-      status: 'ASSIGNED',
-      score: 0,
-      reviewed: false,
-      exported: false,
-      learner: this.users.get('usr_student_charlie'),
-      createdAt: now
-    });
-
+    // Initial student states in Course 2
     this.assignmentLearners.set('al_202_david', {
       id: 'al_202_david',
       assignmentId: asg2.id,
@@ -1268,8 +1210,7 @@ class PersistentDatabase {
   getUserProfileStats(userId: string, courseId?: string): UserCodingStats {
     const user = this.getUserById(userId) || this.getUserByLtiSubject(userId) || {
       id: userId,
-      name: userId === 'usr_student_alice' ? 'Alice Johnson' :
-            userId === 'usr_student_bob' ? 'Bob Smith' :
+      name: userId === 'usr_student_david' ? 'David Miller' :
             userId === 'usr_faculty' ? 'Prof. Alan Turing' : userId,
       email: `${userId}@brightspace.edu`,
       role: (userId.includes('faculty') || userId.includes('instructor') ? 'FACULTY' : 'LEARNER') as 'FACULTY' | 'LEARNER',
@@ -1395,15 +1336,15 @@ class PersistentDatabase {
       courseId: 'crs_cs101',
       questionId: 'q_1',
       questionTitle: 'Two Sum',
-      authorId: 'usr_student_alice',
-      authorName: 'Alice Johnson',
+      authorId: 'usr_student_david',
+      authorName: 'David Miller',
       authorRole: 'LEARNER',
       title: 'How to optimize Two Sum from O(N^2) to O(N)?',
       content: 'I managed to pass all basic test cases using a nested loop, but on larger inputs it takes too long. What is the recommended hash table approach in Python?',
       codeSnippet: 'def twoSum(nums, target):\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] + nums[j] == target:\n                return [i, j]',
       language: 'python',
       tags: ['doubt', 'optimization', 'hash-table', 'arrays'],
-      upvotes: ['usr_student_bob', 'usr_student_charlie'],
+      upvotes: ['usr_student_emma', 'usr_student_grace'],
       repliesCount: 2,
       createdAt: new Date(Date.now() - 3 * 3600000).toISOString(),
       updatedAt: now
@@ -1416,11 +1357,11 @@ class PersistentDatabase {
       authorId: 'usr_faculty',
       authorName: 'Prof. Alan Turing',
       authorRole: 'FACULTY',
-      content: 'Great question Alice! You can use a dictionary (hash map) to store the complement `target - num` as you iterate in a single pass. This reduces the time complexity to O(N) with O(N) space.',
+      content: 'Great question David! You can use a dictionary (hash map) to store the complement `target - num` as you iterate in a single pass. This reduces the time complexity to O(N) with O(N) space.',
       codeSnippet: 'def twoSum(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        complement = target - num\n        if complement in seen:\n            return [seen[complement], i]\n        seen[num] = i',
       language: 'python',
       isAccepted: true,
-      upvotes: ['usr_student_alice', 'usr_student_david', 'usr_student_bob'],
+      upvotes: ['usr_student_david', 'usr_student_emma'],
       createdAt: new Date(Date.now() - 2 * 3600000).toISOString()
     };
     this.communityReplies.set(reply1.id, reply1);
@@ -1428,11 +1369,11 @@ class PersistentDatabase {
     const reply2: CommunityReply = {
       id: 'reply_demo_2',
       postId: post1.id,
-      authorId: 'usr_student_bob',
-      authorName: 'Bob Smith',
+      authorId: 'usr_student_emma',
+      authorName: 'Emma Watson',
       authorRole: 'LEARNER',
       content: 'Thanks Professor! Just tried this in Python and execution time dropped from 120ms to 4ms!',
-      upvotes: ['usr_student_alice'],
+      upvotes: ['usr_student_david'],
       createdAt: new Date(Date.now() - 1 * 3600000).toISOString()
     };
     this.communityReplies.set(reply2.id, reply2);
@@ -1443,10 +1384,10 @@ class PersistentDatabase {
       authorId: 'usr_faculty',
       authorName: 'Prof. Alan Turing',
       authorRole: 'FACULTY',
-      title: '📢 Module 1 Practical Practice & Daily Streak Challenge',
-      content: 'Welcome students! Maintain your daily streak by solving at least one challenge every day. Use this community forum to ask questions and discuss different algorithmic approaches!',
-      tags: ['announcement', 'cs101', 'streak'],
-      upvotes: ['usr_student_alice', 'usr_student_bob', 'usr_student_emma', 'usr_student_grace'],
+      title: '📢 Module 1 Practical Practice & Daily Challenge',
+      content: 'Welcome students! Use this community forum to ask questions and discuss different algorithmic approaches!',
+      tags: ['announcement', 'cs101'],
+      upvotes: ['usr_student_david', 'usr_student_emma', 'usr_student_grace'],
       repliesCount: 0,
       createdAt: new Date(Date.now() - 24 * 3600000).toISOString(),
       updatedAt: now

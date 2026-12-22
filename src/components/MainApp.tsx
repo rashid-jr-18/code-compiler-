@@ -23,7 +23,6 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { useTheme } from '@/components/ThemeProvider';
 import EditorSettingsModal from '@/components/EditorSettingsModal';
 import { useEditorPreferences } from '@/hooks/useEditorPreferences';
-import StreakWidget from '@/components/StreakWidget';
 import CourseCommunity from '@/components/CourseCommunity';
 import LearnerProfileDrawer from '@/components/LearnerProfileDrawer';
 import useLTIContext from '@/hooks/useLTIContext';
@@ -104,7 +103,7 @@ export default function MainApp() {
       cache: 'no-store',
       signal: controller.signal,
       headers: {
-        'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
+        'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_david'),
         'x-user-role': isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'
       }
     })
@@ -153,7 +152,7 @@ export default function MainApp() {
       cache: 'no-store',
       signal: controller.signal,
       headers: {
-        'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
+        'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_david'),
         'x-user-role': isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'
       }
     })
@@ -196,7 +195,7 @@ export default function MainApp() {
       cache: 'no-store',
       signal: controller.signal,
       headers: {
-        'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
+        'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_david'),
         'x-user-role': isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'
       }
     })
@@ -250,7 +249,7 @@ export default function MainApp() {
       const res = await fetch(`/compiler/api/assignments?courseId=${encodeURIComponent(targetCourseId)}`, {
         cache: 'no-store',
         headers: {
-          'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
+          'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_david'),
           'x-user-role': isFacultyOrAdmin ? 'FACULTY' : 'LEARNER'
         }
       });
@@ -276,7 +275,7 @@ export default function MainApp() {
       const res = await fetch(url, {
         cache: 'no-store',
         headers: {
-          'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'),
+          'x-user-id': userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_david'),
           'x-user-role': isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'
         }
       });
@@ -366,12 +365,6 @@ export default function MainApp() {
 
         {/* User Badges */}
         <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
-          <StreakWidget 
-            userId={userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice')}
-            userRole={isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'}
-            onOpenProfile={() => setSelectedProfileUserId(userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'))}
-          />
-
           <button
             type="button"
             onClick={() => setIsEditorSettingsOpen(true)}
@@ -385,7 +378,7 @@ export default function MainApp() {
           
           <button
             type="button"
-            onClick={() => setSelectedProfileUserId(userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'))}
+            onClick={() => setSelectedProfileUserId(userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_david'))}
             className="h-8 lg:h-9 px-2.5 lg:px-3 rounded-md text-[10px] lg:text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-400 dark:border-emerald-700/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs tracking-wider"
             title="Click to view Learner Profile & Coding Analytics"
           >
@@ -510,7 +503,7 @@ export default function MainApp() {
         return (
           <LearnerAssignmentSolver
             assignment={selectedAssignmentForSolver}
-            learnerId={userId || 'usr_student_alice'}
+            learnerId={userId || 'usr_student_david'}
             onBack={() => {
               setSelectedAssignmentForSolver(null);
               setWorkspaceRefreshKey(k => k + 1);
@@ -541,7 +534,7 @@ export default function MainApp() {
           <LearnerContainerView
             container={currentContainer}
             course={activeCourse}
-            learnerId={userId || 'usr_student_alice'}
+            learnerId={userId || 'usr_student_david'}
             refreshTrigger={workspaceRefreshKey}
             onSelectAssessment={asg => setSelectedAssignmentForSolver(asg)}
           />
@@ -569,7 +562,7 @@ export default function MainApp() {
       return (
         <LearnerAssignmentSolver
           assignment={selectedAssignmentForSolver}
-          learnerId={userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice')}
+          learnerId={userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_david')}
           onBack={() => {
             setSelectedAssignmentForSolver(null);
             setWorkspaceRefreshKey(k => k + 1);
@@ -708,7 +701,7 @@ export default function MainApp() {
         mainView = (
           <CourseCommunity
             course={activeCourse}
-            userId={userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice')}
+            userId={userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_david')}
             userRole={isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'}
             initialQuestionId={communityQuestionId}
             initialQuestionTitle={communityQuestionTitle}
@@ -743,11 +736,6 @@ export default function MainApp() {
                 <span className="text-xs lg:text-sm text-slate-700 dark:text-slate-300 font-semibold">{activeCourse.title}</span>
               </div>
               <div className="flex items-center gap-2">
-                <StreakWidget 
-                  userId={userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice')}
-                  userRole={isFacultyOrAdmin ? (currentRole === 'admin' ? 'ADMIN' : 'FACULTY') : 'LEARNER'}
-                  onOpenProfile={() => setSelectedProfileUserId(userId || (isFacultyOrAdmin ? 'usr_faculty' : 'usr_student_alice'))}
-                />
                 <button
                   type="button"
                   onClick={() => setIsEditorSettingsOpen(true)}

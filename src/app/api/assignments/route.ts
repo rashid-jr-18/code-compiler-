@@ -87,13 +87,8 @@ export async function POST(request: NextRequest) {
     if (learnerIds && Array.isArray(learnerIds) && learnerIds.length > 0) {
       validLearners = learnerIds.filter(lid => enrolledCourseLearners.includes(lid));
     } else {
-      // Automatically assign all learners enrolled in the course
+      // Assign currently enrolled real course learners (never inject demo placeholder students)
       validLearners = enrolledCourseLearners;
-    }
-
-    if (validLearners.length === 0) {
-      // If no learners currently enrolled, default to demo learners or allow assignment creation
-      validLearners = ['usr_student_alice', 'usr_student_bob', 'usr_student_charlie'];
     }
 
     const assignment = db.createAssignment(

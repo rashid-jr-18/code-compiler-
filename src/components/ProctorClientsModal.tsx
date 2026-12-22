@@ -79,6 +79,7 @@ export interface ManagedAdmin {
 
 interface ProctorClientsModalProps {
   isOpen: boolean;
+  initialTab?: ModalTab;
   onClose: () => void;
   onFilterByClient: (clientId: string) => void;
   onClientsChanged: () => void;
@@ -118,6 +119,7 @@ function generateStrongPassword(): string {
 
 export default function ProctorClientsModal({
   isOpen,
+  initialTab,
   onClose,
   onFilterByClient,
   onClientsChanged,
@@ -199,9 +201,12 @@ export default function ProctorClientsModal({
 
   useEffect(() => {
     if (isOpen) {
+      if (initialTab) {
+        setActiveTab(initialTab);
+      }
       loadClientsData();
     }
-  }, [isOpen]);
+  }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 

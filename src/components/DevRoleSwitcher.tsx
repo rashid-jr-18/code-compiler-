@@ -17,9 +17,6 @@ const DEV_PROFILES: DevUserConfig[] = [
   { role: 'faculty', userId: 'usr_faculty', name: 'Prof. Turing (CS101)', defaultCourseId: 'crs_cs101' },
   { role: 'faculty', userId: 'usr_faculty_lovelace', name: 'Prof. Lovelace (CS202)', defaultCourseId: 'crs_cs202' },
   // Learners
-  { role: 'learner', userId: 'usr_student_alice', name: 'Alice (CS101 & 202)', defaultCourseId: 'crs_cs101' },
-  { role: 'learner', userId: 'usr_student_bob', name: 'Bob (CS101)', defaultCourseId: 'crs_cs101' },
-  { role: 'learner', userId: 'usr_student_charlie', name: 'Charlie (CS101)', defaultCourseId: 'crs_cs101' },
   { role: 'learner', userId: 'usr_student_david', name: 'David (CS101)', defaultCourseId: 'crs_cs101' },
   { role: 'learner', userId: 'usr_student_emma', name: 'Emma (CS202)', defaultCourseId: 'crs_cs202' },
   { role: 'learner', userId: 'usr_student_frank', name: 'Frank (CS202)', defaultCourseId: 'crs_cs202' },

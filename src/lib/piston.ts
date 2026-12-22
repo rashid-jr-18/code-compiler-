@@ -47,6 +47,78 @@ export function prepareErlangSource(sourceCode: string): string {
   return `${patched.trimEnd()}\nmain(_) -> ${entryTarget}.\n`;
 }
 
+function stripScalaCommentsAndStrings(code: string): string {
+  return code.replace(
+    /("""[\s\S]*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/)/g,
+    (match) => (match.startsWith('//') || match.startsWith('/*') ? ' ' : '""')
+  );
+}
+
+function findScalaMainObject(strippedCode: string): { name: string; takesArgs: boolean } | null {
+  const objectHeaderRe = /\bobject\s+([A-Za-z_][A-Za-z0-9_]*)\b[^{;\r\n]*\{/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = objectHeaderRe.exec(strippedCode)) !== null) {
+    const objName = match[1];
+    const openBraceIdx = match.index + match[0].length - 1;
+    let depth = 0;
+    let closeBraceIdx = strippedCode.length;
+
+    for (let i = openBraceIdx; i < strippedCode.length; i++) {
+      const ch = strippedCode[i];
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          closeBraceIdx = i;
+          break;
+        }
+      }
+    }
+
+    const body = strippedCode.slice(openBraceIdx + 1, closeBraceIdx);
+    const mainMatch = body.match(/\bdef\s+main\s*\(([^)]*)\)/);
+    if (mainMatch) {
+      return {
+        name: objName,
+        takesArgs: mainMatch[1].trim().length > 0,
+      };
+    }
+  }
+
+  const extendsAppMatch = strippedCode.match(
+    /\bobject\s+([A-Za-z_][A-Za-z0-9_]*)\s+extends\s+(?:scala\.)?App\b/
+  );
+  if (extendsAppMatch) {
+    return { name: extendsAppMatch[1], takesArgs: true };
+  }
+
+  return null;
+}
+
+/**
+ * Piston's scala-3.2.2 compile script extracts Main-Class strictly via single-line grep for
+ * `@main def <Letter...>` or `object <Letter...> extends App`. For classic `object Main { def main(...) }`
+ * code (and multi-line / underscore `extends App`), append a Scala 3 `@main` trampoline while keeping line numbers intact.
+ */
+export function prepareScalaSource(sourceCode: string): string {
+  const stripped = stripScalaCommentsAndStrings(sourceCode);
+  const hasNativeAtMain = /\@main[ \t]+def[ \t]+[a-zA-Z][a-zA-Z0-9]*\b/.test(stripped);
+  const hasNativeExtendsApp = /\bobject[ \t]+[a-zA-Z][a-zA-Z0-9]*[ \t]+extends[ \t]+App\b/.test(stripped);
+  if (hasNativeAtMain || hasNativeExtendsApp) {
+    return sourceCode;
+  }
+
+  const target = findScalaMainObject(stripped);
+  if (!target) {
+    return sourceCode;
+  }
+
+  const entryName = /\bpistonMainEntry\b/.test(stripped) ? 'pistonMainEntry2' : 'pistonMainEntry';
+  const callExpr = target.takesArgs ? `${target.name}.main(args.toArray)` : `${target.name}.main()`;
+  return `${sourceCode.trimEnd()}\n@main def ${entryName}(args: String*): Unit = ${callExpr}\n`;
+}
+
 // Map numeric language IDs or names to Piston language identifiers
 export const LANGUAGE_ID_TO_PISTON: Record<number, { language: string; version: string; extension: string }> = {
   // Python
@@ -194,7 +266,13 @@ export async function executeWithPiston(
   const apiUrl = customApiUrl || PISTON_DEFAULT_URL;
 
   try {
-    const effectiveCode = langInfo.language === 'erlang' ? prepareErlangSource(sourceCode) : sourceCode;
+    const effectiveCode =
+      langInfo.language === 'erlang'
+        ? prepareErlangSource(sourceCode)
+        : langInfo.language === 'scala'
+        ? prepareScalaSource(sourceCode)
+        : sourceCode;
+    const isJvmLang = langInfo.language === 'scala' || langInfo.language === 'java' || langInfo.language === 'kotlin';
     const pistonPayload: PistonExecuteRequest = {
       language: langInfo.language,
       version: '*', // Using '*' allows Piston to auto-match whatever installed version exists in the container
@@ -205,7 +283,8 @@ export async function executeWithPiston(
         }
       ],
       stdin: stdin || '',
-      run_timeout: 5000
+      compile_timeout: 20000,
+      run_timeout: isJvmLang ? 15000 : 10000
     };
 
     const { data, executionTime } = await executionQueue.enqueue(priority, async () => {

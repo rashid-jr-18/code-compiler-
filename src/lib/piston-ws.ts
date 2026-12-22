@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import {
   PISTON_DEFAULT_URL,
   prepareErlangSource,
+  prepareScalaSource,
   resolveLanguage,
   stripNonFatalPistonWarnings,
 } from '@/lib/piston';
@@ -130,6 +131,7 @@ export function prepareInteractiveFiles(
     } else if (appObjPattern.test(sourceCode)) {
       patched = sourceCode.replace(appObjPattern, `$1 ${flushSnippet}`);
     }
+    patched = prepareScalaSource(patched);
     return [{ name: 'Main.scala', content: patched }];
   }
 

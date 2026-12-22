@@ -104,11 +104,11 @@ export function getAuthenticatedUser(request: NextRequest): User | null {
     return db.getUserById('usr_faculty') || null;
   }
   if (rawRole === 'LEARNER' || rawRole === 'STUDENT') {
-    return db.getUserById('usr_student_alice') || null;
+    return db.getUserById('usr_student_david') || null;
   }
 
   // 3. Default fallback for LMS experience is strictly LEARNER, never faculty
-  return db.getUserById('usr_student_alice') || null;
+  return db.getUserById('usr_student_david') || null;
 }
 
 /**
