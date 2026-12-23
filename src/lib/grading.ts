@@ -41,6 +41,23 @@ export function computeAggregatedAssignmentScore(
 
   const questions = assignment?.questions || [];
   if (questions.length > 0) {
+    const targetMax = Number(assignment?.maxPoints) || 100;
+    const rawReq = Number(assignment?.requiredQuestionsCount);
+    const isBestKMode = Number.isFinite(rawReq) && rawReq >= 1 && rawReq < questions.length;
+
+    if (isBestKMode) {
+      const k = Math.floor(rawReq);
+      const ratios = questions.map((aq) => {
+        const qMax = Number(aq.points) || 100;
+        const latest = latestByQuestion.get(canonicalQuestionId(aq.questionId));
+        const earned = Number(latest?.score) || 0;
+        return qMax > 0 ? Math.min(1, Math.max(0, earned / qMax)) : 0;
+      });
+      ratios.sort((a, b) => b - a);
+      const topKSum = ratios.slice(0, k).reduce((sum, r) => sum + r, 0);
+      return Math.min(targetMax, Math.round((topKSum / k) * targetMax * 10) / 10);
+    }
+
     let rawQuestionPointSum = 0;
     let earnedSum = 0;
     for (const aq of questions) {
@@ -50,11 +67,11 @@ export function computeAggregatedAssignmentScore(
         earnedSum += Number(latest.score) || 0;
       }
     }
-    const targetMax = Number(assignment?.maxPoints) || rawQuestionPointSum || 100;
-    if (rawQuestionPointSum <= 0 || rawQuestionPointSum === targetMax) {
-      return Math.min(targetMax, Math.round(earnedSum));
+    const effectiveMax = Number(assignment?.maxPoints) || rawQuestionPointSum || 100;
+    if (rawQuestionPointSum <= 0 || rawQuestionPointSum === effectiveMax) {
+      return Math.min(effectiveMax, Math.round(earnedSum * 10) / 10);
     }
-    return Math.min(targetMax, Math.round((earnedSum / rawQuestionPointSum) * targetMax));
+    return Math.min(effectiveMax, Math.round((earnedSum / rawQuestionPointSum) * effectiveMax * 10) / 10);
   }
 
   const fallbackSum = Array.from(latestByQuestion.values()).reduce(
@@ -70,6 +87,8 @@ export interface GradingResult {
   totalScore: number;
   score: number;
   maxScore: number;
+  overallScore?: number;
+  overallMaxScore?: number;
   passedTests: number;
   totalTests: number;
   overallStatus: 'Accepted' | 'Wrong Answer' | 'Time Limit Exceeded' | 'Runtime Error' | 'Compilation Error';
@@ -91,8 +110,10 @@ export async function gradeSubmission(
   questionId: string,
   learnerId: string,
   sourceCode: string,
-  languageId: number
+  languageId: number,
+  options?: { finalize?: boolean }
 ): Promise<GradingResult> {
+  const shouldFinalize = options?.finalize !== false;
   const question = db.getQuestionById(questionId);
   if (!question) {
     throw new Error(`Question with ID ${questionId} not found`);
@@ -194,10 +215,11 @@ export async function gradeSubmission(
         db.createSubmission(submission);
 
         const aggregatedScore = computeAggregatedAssignmentScore(assignmentId, learnerId, assignment);
+        const assessmentMax = Number(assignment?.maxPoints) || 100;
         const al = db.ensureAssignmentLearner(assignmentId, learnerId);
         if (al) {
           db.updateAssignmentLearner(al.id, {
-            status: 'SUBMITTED',
+            status: shouldFinalize ? 'SUBMITTED' : al.status === 'SUBMITTED' ? 'SUBMITTED' : 'IN_PROGRESS',
             score: aggregatedScore,
             reviewed: false,
             exported: false
@@ -209,6 +231,8 @@ export async function gradeSubmission(
           totalScore: 0,
           score: 0,
           maxScore: questionMaxPoints,
+          overallScore: aggregatedScore,
+          overallMaxScore: assessmentMax,
           passedTests: 0,
           totalTests: question.testCases.length,
           overallStatus: 'Compilation Error',
@@ -288,10 +312,11 @@ export async function gradeSubmission(
   // 4. Update AssignmentLearner state locally
   // NOTICE: Does NOT call Brightspace grade passback!
   const aggregatedScore = computeAggregatedAssignmentScore(assignmentId, learnerId, assignment);
+  const assessmentMax = Number(assignment?.maxPoints) || 100;
   const al = db.ensureAssignmentLearner(assignmentId, learnerId);
   if (al) {
     db.updateAssignmentLearner(al.id, {
-      status: 'SUBMITTED',
+      status: shouldFinalize ? 'SUBMITTED' : al.status === 'SUBMITTED' ? 'SUBMITTED' : 'IN_PROGRESS',
       score: aggregatedScore,
       reviewed: false,
       exported: false
@@ -304,6 +329,8 @@ export async function gradeSubmission(
     totalScore,
     score: totalScore,
     maxScore: questionMaxPoints,
+    overallScore: aggregatedScore,
+    overallMaxScore: assessmentMax,
     passedTests: passedCount,
     totalTests: question.testCases.length,
     overallStatus,

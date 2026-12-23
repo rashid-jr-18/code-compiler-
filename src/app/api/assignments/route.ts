@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
       title,
       instructions,
       maxPoints,
+      requiredQuestionsCount,
       startDate,
       dueDate,
       durationMinutes,
@@ -91,13 +92,20 @@ export async function POST(request: NextRequest) {
       validLearners = enrolledCourseLearners;
     }
 
+    const parsedReqCount = Number(requiredQuestionsCount);
+    const cleanRequiredQuestionsCount =
+      Number.isFinite(parsedReqCount) && parsedReqCount >= 1 && parsedReqCount < questions.length
+        ? Math.floor(parsedReqCount)
+        : undefined;
+
     const assignment = db.createAssignment(
       {
         containerId: containerId?.trim() || undefined,
         courseId,
         title: title.trim(),
         instructions: instructions.trim(),
-        maxPoints: Number(maxPoints) || 100,
+        maxPoints: Number(maxPoints) > 0 ? Number(maxPoints) : 100,
+        requiredQuestionsCount: cleanRequiredQuestionsCount,
         startDate: startDate ? new Date(startDate).toISOString() : undefined,
         dueDate: new Date(dueDate).toISOString(),
         durationMinutes: durationMinutes && Number(durationMinutes) > 0 ? Number(durationMinutes) : undefined,

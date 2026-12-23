@@ -399,7 +399,12 @@ export default function ContainerManager({
                             </>
                           )}
                           <span className="text-slate-300 dark:text-slate-600">•</span>
-                          <span className="whitespace-nowrap">{(asg.questions || []).length} Problem{(asg.questions || []).length !== 1 ? 's' : ''}</span>
+                          <span className="whitespace-nowrap">
+                            {(asg.questions || []).length} Problem{(asg.questions || []).length !== 1 ? 's' : ''}
+                            {asg.requiredQuestionsCount && asg.requiredQuestionsCount < (asg.questions || []).length
+                              ? ` (Any ${asg.requiredQuestionsCount})`
+                              : ''}
+                          </span>
                         </div>
                         {asg.instructions && (
                           <p className="text-xs xl:text-sm text-slate-600 dark:text-slate-400 line-clamp-1 mt-1.5">

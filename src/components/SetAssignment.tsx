@@ -50,6 +50,8 @@ export default function SetAssignment({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openLangPickerId, setOpenLangPickerId] = useState<string | null>(null);
   const [runtimes, setRuntimes] = useState<PistonRuntime[] | null>(getCachedRuntimes);
+  const [requiredQuestionsCount, setRequiredQuestionsCount] = useState<number>(0);
+  const [customMaxPoints, setCustomMaxPoints] = useState<string>('');
 
   useEffect(() => {
     let mounted = true;
@@ -204,6 +206,19 @@ export default function SetAssignment({
   };
 
   const totalPoints = selectedQuestions.reduce((sum, q) => sum + (Number(q.points) || 0), 0);
+  const effectiveRequiredCount =
+    requiredQuestionsCount >= 1 && requiredQuestionsCount < selectedQuestions.length
+      ? requiredQuestionsCount
+      : selectedQuestions.length;
+  const parsedCustomMax = Number(customMaxPoints);
+  const effectiveMaxPoints =
+    customMaxPoints.trim() !== '' && Number.isFinite(parsedCustomMax) && parsedCustomMax > 0
+      ? Math.round(parsedCustomMax * 10) / 10
+      : totalPoints;
+  const marksPerRequiredQuestion =
+    effectiveRequiredCount > 0
+      ? Math.round((effectiveMaxPoints / effectiveRequiredCount) * 10) / 10
+      : 0;
 
   const handleBulkImportedForAssessment = (created: Question[]) => {
     if (created.length === 0) return;
@@ -265,7 +280,9 @@ export default function SetAssignment({
           courseId: course.id,
           title: title.trim(),
           instructions: instructions.trim(),
-          maxPoints: totalPoints,
+          maxPoints: effectiveMaxPoints,
+          requiredQuestionsCount:
+            effectiveRequiredCount < selectedQuestions.length ? effectiveRequiredCount : undefined,
           dueDate: new Date(dueDate).toISOString(),
           durationMinutes: isTimed && Number(durationMinutes) > 0 ? Number(durationMinutes) : undefined,
           questions: selectedQuestions,
@@ -655,7 +672,7 @@ export default function SetAssignment({
                 <span>3. Selected Problems ({selectedQuestions.length})</span>
               </h3>
               <span className="text-xs lg:text-sm font-mono font-bold text-blue-700 dark:text-blue-400">
-                {totalPoints} Total Pts
+                {effectiveMaxPoints} Total Marks
               </span>
             </div>
 
@@ -809,6 +826,94 @@ export default function SetAssignment({
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {/* Scoring & Attempt Rule (Supports Custom Total Marks like 30, 50, 100 & "Any K of N") */}
+            {selectedQuestions.length > 0 && (
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      Questions to Attempt
+                    </label>
+                    <select
+                      value={
+                        requiredQuestionsCount >= 1 && requiredQuestionsCount < selectedQuestions.length
+                          ? String(requiredQuestionsCount)
+                          : '0'
+                      }
+                      onChange={(e) => setRequiredQuestionsCount(Number(e.target.value) || 0)}
+                      className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="0">All {selectedQuestions.length} Questions (Mandatory)</option>
+                      {selectedQuestions.length > 1 &&
+                        Array.from({ length: selectedQuestions.length - 1 }, (_, i) => i + 1).map((k) => (
+                          <option key={k} value={String(k)}>
+                            Any {k} of {selectedQuestions.length} (Best {k} Scored)
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      Assessment Total Marks
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min="1"
+                        max="1000"
+                        step="0.5"
+                        value={customMaxPoints}
+                        onChange={(e) => setCustomMaxPoints(e.target.value)}
+                        placeholder={String(totalPoints)}
+                        className="w-full h-8 px-2.5 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                      {[30, 50, 100].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setCustomMaxPoints(String(preset))}
+                          className={`px-2 h-8 rounded-lg text-[11px] font-semibold border cursor-pointer shrink-0 ${
+                            Number(customMaxPoints) === preset
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-blue-400'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                      {customMaxPoints.trim() !== '' && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomMaxPoints('')}
+                          className="px-2 h-8 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
+                          title="Reset to sum of problem points"
+                        >
+                          Auto
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between pt-0.5">
+                  <span>
+                    {effectiveRequiredCount < selectedQuestions.length ? (
+                      <>
+                        Best <strong>{effectiveRequiredCount}</strong> of <strong>{selectedQuestions.length}</strong> evaluated ({marksPerRequiredQuestion} marks each)
+                      </>
+                    ) : (
+                      <>
+                        All <strong>{selectedQuestions.length}</strong> question{selectedQuestions.length === 1 ? '' : 's'} evaluated
+                        {customMaxPoints.trim() !== '' && Number(customMaxPoints) !== totalPoints ? ' (scaled proportionally)' : ''}
+                      </>
+                    )}
+                  </span>
+                  <strong className="text-blue-700 dark:text-blue-400">Max: {effectiveMaxPoints} Marks</strong>
+                </div>
               </div>
             )}
 

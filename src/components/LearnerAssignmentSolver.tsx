@@ -99,6 +99,12 @@ export default function LearnerAssignmentSolver({
   const [isRunning, setIsRunning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [latestScore, setLatestScore] = useState<number | null>(null);
+  const [savedQuestionStates, setSavedQuestionStates] = useState<
+    Record<string, { score: number; maxScore: number; overallStatus: string }>
+  >({});
+  const [runningOverallScore, setRunningOverallScore] = useState<number | null>(null);
+  const codeDraftsRef = useRef<Record<string, string>>({});
+  const editedQuestionsRef = useRef<Record<string, { sourceCode: string; languageId: number }>>({});
   const [submissionFeedback, setSubmissionFeedback] = useState<{
     score: number;
     totalScore?: number;
@@ -344,14 +350,38 @@ SELECT * FROM table_name;
     }
   }, [allowedLanguages, selectedLanguage.id]);
 
+  const isMultiQuestion = (assignment.questions?.length || 0) > 1;
+  const effectiveRequiredCount =
+    assignment.requiredQuestionsCount &&
+    assignment.requiredQuestionsCount >= 1 &&
+    assignment.requiredQuestionsCount < (assignment.questions?.length || 1)
+      ? assignment.requiredQuestionsCount
+      : assignment.questions?.length || 1;
+  const hasPartialChoiceRule = isMultiQuestion && effectiveRequiredCount < (assignment.questions?.length || 1);
+
+  const handleCodeChange = (newVal: string) => {
+    setCode(newVal);
+    const curQ = question;
+    if (curQ?.id) {
+      const draftKey = `${curQ.id}::${selectedLanguage.id}`;
+      codeDraftsRef.current[draftKey] = newVal;
+      editedQuestionsRef.current[curQ.id] = {
+        sourceCode: newVal,
+        languageId: selectedLanguage.id,
+      };
+    }
+  };
+
   useEffect(() => {
     if (question?.sampleInput) {
       setSampleInput(question.sampleInput);
     }
-    const starter = getStarterCodeForAssignment(question?.title, selectedLanguage?.id || 71);
-    setCode(starter);
+    const langId = selectedLanguage?.id || 71;
+    const draftKey = question?.id ? `${question.id}::${langId}` : '';
+    const savedDraft = draftKey ? codeDraftsRef.current[draftKey] : undefined;
+    const starter = getStarterCodeForAssignment(question?.title, langId);
+    setCode(savedDraft !== undefined ? savedDraft : starter);
     setRunOutput(null);
-    setSubmissionFeedback(null);
   }, [activeQuestionIndex, question, selectedLanguage]);
 
   const handleRunSample = async () => {
@@ -485,7 +515,7 @@ SELECT * FROM table_name;
   const isSubmittingRef = useRef(isSubmitting);
   isSubmittingRef.current = isSubmitting;
 
-  const handleSubmitAuthoritative = async () => {
+  const handleSaveOrSubmitProblem = async () => {
     const curQ = questionRef.current;
     if (!curQ || isSubmittingRef.current) return;
 
@@ -495,7 +525,11 @@ SELECT * FROM table_name;
     }
 
     setIsSubmitting(true);
-    const toastId = toast.loading('Evaluating authoritative test cases...');
+    const toastId = toast.loading(
+      isMultiQuestion
+        ? `Grading Problem ${activeQuestionIndex + 1}...`
+        : 'Evaluating authoritative test cases...'
+    );
 
     try {
       const res = await fetch(`/compiler/api/assignments/${assignment.id}/submit`, {
@@ -508,7 +542,8 @@ SELECT * FROM table_name;
         body: JSON.stringify({
           questionId: curQ.id,
           sourceCode: codeRef.current,
-          languageId: selectedLanguageRef.current.id
+          languageId: selectedLanguageRef.current.id,
+          finalize: !isMultiQuestion,
         })
       });
 
@@ -517,6 +552,27 @@ SELECT * FROM table_name;
 
       const resultScore = data.result?.score ?? data.result?.totalScore ?? 0;
       const resultMax = data.result?.maxScore ?? assignment.maxPoints ?? 100;
+      const overallScore = data.result?.overallScore ?? resultScore;
+      const overallMax = data.result?.overallMaxScore ?? assignment.maxPoints ?? 100;
+
+      if (isMultiQuestion) {
+        setSavedQuestionStates((prev) => ({
+          ...prev,
+          [curQ.id]: {
+            score: resultScore,
+            maxScore: resultMax,
+            overallStatus: data.result?.overallStatus || 'Evaluated',
+          },
+        }));
+        delete editedQuestionsRef.current[curQ.id];
+        setRunningOverallScore(overallScore);
+        toast.success(
+          `P${activeQuestionIndex + 1} saved (${data.result?.passedTests ?? 0}/${data.result?.totalTests ?? 0} tests)! Overall: ${overallScore}/${overallMax} marks`,
+          { id: toastId }
+        );
+        return;
+      }
+
       setLatestScore(resultScore);
       setSubmissionFeedback({
         ...data.result,
@@ -548,7 +604,7 @@ SELECT * FROM table_name;
               })
             }).catch(() => {});
           }
-        } catch (e) {}
+        } catch {}
       }
 
       // Clean up proctoring & exit fullscreen once submitted
@@ -573,9 +629,101 @@ SELECT * FROM table_name;
       if (typeof window !== 'undefined') {
         localStorage.removeItem(`exam_start_${assignment.id}_${learnerId}`);
       }
-
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Submission failed', { id: toastId });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleFinishAssessment = async () => {
+    if (isSubmittingRef.current) return;
+
+    const batchSubmissions = Object.entries(editedQuestionsRef.current)
+      .filter(([, draft]) => Boolean(draft.sourceCode && draft.sourceCode.trim()))
+      .map(([questionId, draft]) => ({
+        questionId,
+        sourceCode: draft.sourceCode,
+        languageId: draft.languageId,
+      }));
+
+    const alreadySavedCount = Object.keys(savedQuestionStates).length;
+    if (batchSubmissions.length === 0 && alreadySavedCount === 0) {
+      if (!codeRef.current || !codeRef.current.trim()) {
+        toast.error('Write a solution for at least one problem before finishing.');
+        return;
+      }
+      const curQ = questionRef.current;
+      if (curQ) {
+        batchSubmissions.push({
+          questionId: curQ.id,
+          sourceCode: codeRef.current,
+          languageId: selectedLanguageRef.current.id,
+        });
+      }
+    }
+
+    setIsSubmitting(true);
+    const toastId = toast.loading('Evaluating & submitting final assessment...');
+
+    try {
+      const res = await fetch(`/compiler/api/assignments/${assignment.id}/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': learnerId,
+          'x-user-role': 'LEARNER'
+        },
+        body: JSON.stringify({
+          submissions: batchSubmissions,
+          finalize: true,
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Final submission failed');
+
+      const finalScore = data.result?.overallScore ?? data.result?.score ?? 0;
+      const finalMax = data.result?.overallMaxScore ?? assignment.maxPoints ?? 100;
+      setLatestScore(finalScore);
+      setSubmissionFeedback({
+        ...data.result,
+        score: finalScore,
+        maxScore: finalMax,
+      });
+
+      stopRecording();
+      stopCamera();
+      if (typeof document !== 'undefined' && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      if (isSecurityEnabled && proctoringConfig?.enableCamera) {
+        try {
+          const finalFrame = captureFrame();
+          if (finalFrame) {
+            fetch('/compiler/api/proctoring/violation', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                assignmentId: assignment.id,
+                learnerId,
+                eventType: 'SUBMISSION_COMPLETE',
+                severity: 'INFO',
+                snapshotBase64: finalFrame,
+                notes: `Assessment completed with score ${finalScore}/${finalMax}`
+              })
+            }).catch(() => {});
+          }
+        } catch {}
+      }
+
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(`exam_start_${assignment.id}_${learnerId}`);
+      }
+      toast.success(`Assessment submitted! Score: ${finalScore}/${finalMax} marks`, { id: toastId });
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Final submission failed', { id: toastId });
     } finally {
       setIsSubmitting(false);
     }
@@ -761,6 +909,14 @@ SELECT * FROM table_name;
     const toastId = toast.loading(`${reason}. Auto-submitting test...`);
 
     try {
+      const batchDrafts = Object.entries(editedQuestionsRef.current)
+        .filter(([, draft]) => Boolean(draft.sourceCode && draft.sourceCode.trim()))
+        .map(([questionId, draft]) => ({
+          questionId,
+          sourceCode: draft.sourceCode,
+          languageId: draft.languageId,
+        }));
+
       const res = await fetch(`/compiler/api/assignments/${assignment.id}/submit`, {
         method: 'POST',
         headers: {
@@ -768,17 +924,29 @@ SELECT * FROM table_name;
           'x-user-id': learnerId,
           'x-user-role': 'LEARNER'
         },
-        body: JSON.stringify({
-          questionId: curQ.id,
-          sourceCode: codeRef.current,
-          languageId: selectedLanguageRef.current.id
-        })
+        body: JSON.stringify(
+          isMultiQuestion && batchDrafts.length > 0
+            ? { submissions: batchDrafts, finalize: true }
+            : {
+                questionId: curQ.id,
+                sourceCode: codeRef.current,
+                languageId: selectedLanguageRef.current.id,
+                finalize: true,
+              }
+        )
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Auto-submission failed');
 
-      setSubmissionFeedback(data.result);
+      const finalScore = data.result?.overallScore ?? data.result?.score ?? 0;
+      const finalMax = data.result?.overallMaxScore ?? data.result?.maxScore ?? assignment.maxPoints ?? 100;
+      setLatestScore(finalScore);
+      setSubmissionFeedback({
+        ...data.result,
+        score: finalScore,
+        maxScore: finalMax,
+      });
       stopRecording();
       toast.success('Assessment auto-submitted successfully!', { id: toastId });
 
@@ -799,7 +967,7 @@ SELECT * FROM table_name;
     } finally {
       setIsSubmitting(false);
     }
-  }, [assignment.id, learnerId, stopCamera, timerStorageKey]);
+  }, [assignment.id, assignment.maxPoints, isMultiQuestion, learnerId, stopCamera, timerStorageKey]);
 
   const handleLimitExceeded = useCallback(() => {
     setIsLimitReached(true);
@@ -1112,13 +1280,13 @@ SELECT * FROM table_name;
           </Button>
 
           <Button
-            onClick={handleSubmitAuthoritative}
+            onClick={handleSaveOrSubmitProblem}
             disabled={isRunning || isSubmitting}
             size="sm"
             className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-semibold flex items-center gap-1.5 px-3 sm:px-4 text-xs shadow-xs"
           >
             {isSubmitting ? <Zap className="animate-spin" size={13} /> : <Send size={13} />}
-            <span>Submit</span>
+            <span>{isMultiQuestion ? `Save P${activeQuestionIndex + 1}` : 'Submit'}</span>
           </Button>
         </div>
       </div>
@@ -1166,7 +1334,7 @@ SELECT * FROM table_name;
             </div>
           </div>
         ) : checkDataScienceQuestion(question) ? (
-          <DataScienceNotebook compact initialCode={code} onCodeChange={setCode} />
+          <DataScienceNotebook compact initialCode={code} onCodeChange={handleCodeChange} />
         ) : (
           /* Standard Monaco Editor */
           <div className="flex-1 min-h-0 overflow-hidden">
@@ -1174,7 +1342,7 @@ SELECT * FROM table_name;
               height="100%"
               language={getMonacoLanguage(selectedLanguage.id)}
               value={code}
-              onChange={value => setCode(value || '')}
+              onChange={value => handleCodeChange(value || '')}
               beforeMount={registerMonacoThemes}
               theme={getEffectiveEditorTheme(preferences.colorTheme, resolvedTheme)}
               options={{
@@ -1472,7 +1640,15 @@ SELECT * FROM table_name;
               {assignment.title}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Assessment • Total Marks: {assignment.maxPoints} pts
+              Assessment • Total Marks: <strong>{assignment.maxPoints} pts</strong>
+              {hasPartialChoiceRule && (
+                <>
+                  {' '}• Attempt any <strong>{effectiveRequiredCount} of {assignment.questions?.length}</strong> (Best {effectiveRequiredCount} count)
+                </>
+              )}
+              {isMultiQuestion && runningOverallScore !== null && (
+                <> • Current Score: <strong className="text-emerald-600 dark:text-emerald-400">{runningOverallScore}/{assignment.maxPoints}</strong></>
+              )}
             </p>
           </div>
         </div>
@@ -1527,28 +1703,45 @@ SELECT * FROM table_name;
           )}
         </div>
 
-        {/* Multi-Problem Selector & Top Actions */}
-        <div className="flex items-center gap-3">
+        {/* Multi-Problem Selector & Final Finish Action */}
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           {assignment.questions && assignment.questions.length > 1 && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-slate-500">Problem:</span>
-              {assignment.questions.map((aq, idx) => (
-                <button
-                  key={aq.id || idx}
-                  onClick={() => setActiveQuestionIndex(idx)}
-                  className={`h-9 px-3 rounded-md text-xs font-medium transition-all flex items-center justify-center ${
-                    activeQuestionIndex === idx
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:border-slate-400'
-                  }`}
-                >
-                  P{idx + 1}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-semibold text-slate-500">Problem:</span>
+                {assignment.questions.map((aq, idx) => {
+                  const isSaved = Boolean(savedQuestionStates[aq.questionId]);
+                  return (
+                    <button
+                      key={aq.id || idx}
+                      onClick={() => setActiveQuestionIndex(idx)}
+                      className={`h-8 px-2.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${
+                        activeQuestionIndex === idx
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : isSaved
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:border-slate-400'
+                      }`}
+                    >
+                      <span>P{idx + 1}</span>
+                      {isSaved && <span>✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleFinishAssessment}
+                disabled={isRunning || isSubmitting}
+                className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3 gap-1.5 cursor-pointer shadow-xs"
+              >
+                <CheckCircle size={13} />
+                <span>Finish &amp; Submit Exam</span>
+              </Button>
+            </>
           )}
-
-
         </div>
       </div>
 
@@ -1643,7 +1836,11 @@ SELECT * FROM table_name;
                 {assignment.title}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Time Limit: <strong className="text-slate-800 dark:text-slate-200">{assignment.durationMinutes} Minutes</strong> • {assignment.questions?.length || 1} Problem{assignment.questions?.length !== 1 ? 's' : ''} • {assignment.maxPoints} pts
+                Time Limit: <strong className="text-slate-800 dark:text-slate-200">{assignment.durationMinutes} Minutes</strong> •{' '}
+                {hasPartialChoiceRule
+                  ? `Any ${effectiveRequiredCount} of ${assignment.questions?.length} Problems`
+                  : `${assignment.questions?.length || 1} Problem${assignment.questions?.length !== 1 ? 's' : ''}`}{' '}
+                • {assignment.maxPoints} pts
               </p>
             </div>
 

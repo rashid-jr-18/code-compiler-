@@ -446,6 +446,7 @@ export interface Assignment {
   title: string;
   instructions: string;
   maxPoints: number;
+  requiredQuestionsCount?: number; // Attempt any K of N questions (Best K scored; undefined = all required)
   startDate?: Date | string;
   dueDate: Date | string;
   durationMinutes?: number; // Timed assessment duration in minutes (e.g. 30, 45, 60)
