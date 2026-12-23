@@ -618,6 +618,7 @@ export type ProctorAuditAction =
   | 'CLIENT_UPDATED'
   | 'CLIENT_DELETED'
   | 'VIDEOS_DELETED'
+  | 'ASSIGNMENT_DELETED'
   | 'UNAUTHORIZED_ACCESS';
 
 export interface ProctorAuditLog {

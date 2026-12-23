@@ -1579,6 +1579,7 @@ export default function ProctorClientsModal({
                           log.action === 'LOGIN_FAILED' ||
                           log.action === 'UNAUTHORIZED_ACCESS' ||
                           log.action === 'VIDEOS_DELETED' ||
+                          log.action === 'ASSIGNMENT_DELETED' ||
                           log.action === 'CLIENT_DELETED' ||
                           log.action === 'ADMIN_DELETED';
                         return (

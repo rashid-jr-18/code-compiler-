@@ -28,6 +28,7 @@ import {
   ProctorAuditLog
 } from '@/types';
 import { sampleQuestions } from '@/store/questionStore';
+import { purgeAssignmentProctoringDiskFiles } from '@/lib/proctor-storage';
 
 interface StoredDbSchema {
   users: User[];
@@ -960,11 +961,22 @@ class PersistentDatabase {
     return this.populateAssignment(updated);
   }
 
-  deleteAssignment(id: string): boolean {
+  purgeAssignmentAndFiles(id: string): { deletedAssignment: boolean; deletedFiles: number; freedBytes: number } {
     const cleanId = id.trim();
-    const existed = this.assignments.delete(cleanId) || this.assignments.delete(id);
-    if (existed) {
-      // Remove related learners and submissions
+    const extraSessionIds: string[] = [];
+
+    Array.from(this.proctoringSessions.entries()).forEach(([sessId, sess]) => {
+      if (sess.assignmentId === cleanId || sess.assignmentId === id) {
+        extraSessionIds.push(sessId);
+        extraSessionIds.push(
+          `proc_${sess.assignmentId}_${sess.learnerId}`.replace(/[^a-zA-Z0-9_-]/g, '_')
+        );
+        this.proctoringSessions.delete(sessId);
+      }
+    });
+
+    const deletedAssignment = this.assignments.delete(cleanId) || this.assignments.delete(id);
+    if (deletedAssignment) {
       Array.from(this.assignmentLearners.entries()).forEach(([alId, al]) => {
         if (al.assignmentId === cleanId || al.assignmentId === id) {
           this.assignmentLearners.delete(alId);
@@ -975,9 +987,19 @@ class PersistentDatabase {
           this.submissions.delete(sId);
         }
       });
+    }
+
+    const disk = purgeAssignmentProctoringDiskFiles(cleanId, extraSessionIds);
+    if (deletedAssignment || extraSessionIds.length > 0) {
       this.persist();
     }
-    return existed;
+
+    return { deletedAssignment, ...disk };
+  }
+
+  deleteAssignment(id: string): boolean {
+    const { deletedAssignment } = this.purgeAssignmentAndFiles(id);
+    return deletedAssignment;
   }
 
   // --- Submissions ---

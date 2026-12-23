@@ -270,7 +270,7 @@ export default function CodeCompiler() {
           } else if (pollData.signal === 'SIGKILL' || pollData.signal === 'SIGTERM') {
             const timeoutNote =
               pollData.elapsedMs && pollData.elapsedMs < 8000
-                ? 'Execution timed out (5s server wall limit reached while waiting for input). To enable 60s interactive input on the server, run: docker compose up -d piston'
+                ? 'Execution timed out while waiting for input. Please re-run and provide input sooner.'
                 : 'Execution timed out after waiting for input.';
             const nextErr = collectedStderr ? `${collectedStderr}\n${timeoutNote}` : timeoutNote;
             setStderr(nextErr);
@@ -561,7 +561,7 @@ export default function CodeCompiler() {
                                 <Loader2 size={15} className="animate-spin text-blue-600 dark:text-blue-400" />
                                 <span>
                                   {interactiveStage === 'compile'
-                                    ? 'Compiling code in Piston sandbox...'
+                                    ? 'Compilation is in progress...'
                                     : 'Running program in interactive terminal...'}
                                 </span>
                               </div>

@@ -397,10 +397,10 @@ export async function executeWithPiston(
   } catch (error: unknown) {
     const errObj = error as { code?: string; message?: string; response?: { data?: { message?: string } } };
     const errorMsg = errObj?.code === 'ECONNREFUSED'
-      ? `Piston engine is not reachable at ${apiUrl}. Please ensure the Piston container is running (sudo docker compose up -d).`
-      : (errObj?.response?.data?.message || errObj?.message || 'Piston execution failed');
+      ? 'Compiler service is temporarily unreachable. Please try again shortly.'
+      : (errObj?.response?.data?.message || errObj?.message || 'Code execution failed');
 
-    console.error(`[Piston] Execution error:`, errorMsg);
+    console.error('[Execution] Error reaching compiler service:', apiUrl, errorMsg);
     return {
       stdout: null,
       stderr: errorMsg,

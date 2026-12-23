@@ -13,13 +13,12 @@ import {
   sanitizeSessionId,
   StoredSessionLike,
 } from '@/lib/proctor-scope';
+import { deleteRecordingFiles, RECORDINGS_DIR } from '@/lib/proctor-storage';
 import {
   Assignment,
   PROCTORING_LIFECYCLE_EVENTS,
   PROCTORING_SOFT_ATTENTION_EVENTS,
 } from '@/types';
-
-const RECORDINGS_DIR = path.resolve(process.cwd(), 'data', 'proctoring', 'recordings');
 
 interface RecordingEntry {
   sessionId: string;
@@ -83,22 +82,6 @@ interface AssessmentSummary {
 function resolveLearnerUser(learnerId: string) {
   if (!learnerId || learnerId === 'Unknown') return undefined;
   return db.getUserById(learnerId) || db.getUserByLtiSubject(learnerId);
-}
-
-function deleteRecordingFiles(filenames: string[]): { deletedFiles: number; freedBytes: number } {
-  let deletedFiles = 0;
-  let freedBytes = 0;
-
-  for (const filename of filenames) {
-    if (!/^[a-zA-Z0-9_-]+\.webm$/.test(filename)) continue;
-    const fullPath = path.resolve(RECORDINGS_DIR, filename);
-    if (!fullPath.startsWith(RECORDINGS_DIR + path.sep) || !fs.existsSync(fullPath)) continue;
-    freedBytes += fs.statSync(fullPath).size;
-    fs.unlinkSync(fullPath);
-    deletedFiles++;
-  }
-
-  return { deletedFiles, freedBytes };
 }
 
 export async function POST(req: NextRequest) {
@@ -557,6 +540,22 @@ export async function DELETE(req: NextRequest) {
     const sessionId = body.sessionId ? sanitizeSessionId(String(body.sessionId)) : '';
     const assignmentId = body.assignmentId ? String(body.assignmentId) : '';
     const kind = body.kind === 'screen' || body.kind === 'webcam' ? body.kind : 'all';
+
+    if (mode === 'purge_assignment') {
+      if (!assignmentId) {
+        return NextResponse.json({ error: 'assignmentId is required' }, { status: 400 });
+      }
+      const existingAsg = db.getAssignmentById(assignmentId);
+      const result = db.purgeAssignmentAndFiles(assignmentId);
+      db.recordProctorAudit({
+        actor: viewer.actor,
+        actorRole: 'SUPER_ADMIN',
+        action: 'ASSIGNMENT_DELETED',
+        details: `Deleted assessment "${existingAsg?.title || assignmentId}" (${assignmentId}) and removed ${result.deletedFiles} proctoring file(s) (${result.freedBytes} bytes freed)`,
+        ip,
+      });
+      return NextResponse.json({ ok: true, ...result });
+    }
 
     if (!fs.existsSync(RECORDINGS_DIR)) {
       return NextResponse.json({ ok: true, deletedFiles: 0, freedBytes: 0 });

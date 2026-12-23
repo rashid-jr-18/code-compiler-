@@ -115,7 +115,7 @@ interface ViewerMetadata {
 }
 
 interface DeleteTarget {
-  mode: 'session' | 'file' | 'assignment' | 'all';
+  mode: 'session' | 'file' | 'assignment' | 'purge_assignment' | 'all';
   sessionId?: string;
   kind?: 'screen' | 'webcam' | 'all';
   assignmentId?: string;
@@ -124,7 +124,6 @@ interface DeleteTarget {
   bytesToFree: number;
 }
 
-type ViolationFilter = 'ALL' | 'EXCEEDED' | 'ANY_FLAGS' | 'CLEAN';
 type AssessmentViewTab = 'REVIEW' | 'SCORES';
 type AdminModalTab = 'CLIENTS' | 'ADMINS' | 'COURSES' | 'AUDIT';
 
@@ -184,7 +183,6 @@ export default function ProctoringRecordingsPage() {
   const [assessmentTab, setAssessmentTab] = useState<AssessmentViewTab>('REVIEW');
   const [selected, setSelected] = useState<RecordingSession | null>(null);
   const [search, setSearch] = useState('');
-  const [violationFilter, setViolationFilter] = useState<ViolationFilter>('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
@@ -347,13 +345,22 @@ export default function ProctoringRecordingsPage() {
       }
       const deletedCount = Number(data.deletedFiles || 0);
       const freed = Number(data.freedBytes || 0);
+      const purgedMode = deleteTarget.mode === 'purge_assignment';
       setDeleteTarget(null);
       await fetchRecordings();
-      setStatusNotice(
-        deletedCount > 0
-          ? `Deleted ${deletedCount} video file${deletedCount === 1 ? '' : 's'} from server — freed ${formatBytes(freed)} (student scores and violation logs remain saved).`
-          : 'No video files remained on disk to delete.'
-      );
+      if (purgedMode) {
+        setStatusNotice(
+          deletedCount > 0
+            ? `Assessment and all related records deleted (${deletedCount} file${deletedCount === 1 ? '' : 's'} removed, ${formatBytes(freed)} freed).`
+            : 'Assessment and all related proctoring records deleted.'
+        );
+      } else {
+        setStatusNotice(
+          deletedCount > 0
+            ? `Deleted ${deletedCount} video file${deletedCount === 1 ? '' : 's'} from server — freed ${formatBytes(freed)} (student scores and violation logs remain saved).`
+            : 'No video files remained on disk to delete.'
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete recording(s)');
     } finally {
@@ -414,17 +421,7 @@ export default function ProctoringRecordingsPage() {
     );
   });
 
-  const exceededCount = searchMatches.filter((r) => getViolationSummary(r).hasExceeded).length;
-  const anyFlagCount = searchMatches.filter((r) => getViolationSummary(r).hasAny).length;
-  const cleanCount = searchMatches.filter((r) => !getViolationSummary(r).hasAny).length;
-
-  const filtered = searchMatches.filter((r) => {
-    const { hasExceeded, hasAny } = getViolationSummary(r);
-    if (violationFilter === 'EXCEEDED') return hasExceeded;
-    if (violationFilter === 'ANY_FLAGS') return hasAny;
-    if (violationFilter === 'CLEAN') return !hasAny;
-    return true;
-  });
+  const filtered = searchMatches;
 
   const filteredAssessmentLearners = (activeScoreAssessment?.learners || []).filter((l) => {
     const q = search.trim().toLowerCase();
@@ -588,21 +585,17 @@ export default function ProctoringRecordingsPage() {
   const scopeOptions: PortalDropdownOption[] = [
     {
       value: 'ALL',
-      label: 'All Colleges & Demo',
-      subtitle: 'Show all courses and recordings',
-      group: 'Suggested',
+      label: 'All Courses',
     },
     {
       value: 'DEMO_ONLY',
-      label: 'Demo / Private Courses Only',
-      subtitle: 'Courses not assigned to a client',
-      group: 'Suggested',
+      label: 'Not Assigned to Clients',
     },
     ...(viewer?.filterClients || []).map((fc) => ({
       value: fc.id,
       label: fc.organizationName,
       subtitle: `${fc.courseCount} course${fc.courseCount === 1 ? '' : 's'}${!fc.isActive ? ' • Suspended' : ''}`,
-      group: 'Colleges & Clients',
+      group: 'Assigned to Clients',
       badge: `${fc.courseCount}`,
     })),
   ];
@@ -670,7 +663,7 @@ export default function ProctoringRecordingsPage() {
               onClick={() => setScopeSectionOpen((v) => !v)}
               className="w-full px-2 mb-2 flex items-center justify-between text-[13px] font-semibold text-slate-900 cursor-pointer"
             >
-              <span>College Scope</span>
+              <span>Course Filter</span>
               {scopeSectionOpen ? (
                 <ChevronDown size={15} className="text-slate-500" />
               ) : (
@@ -682,9 +675,9 @@ export default function ProctoringRecordingsPage() {
                 value={scopeClientId}
                 options={scopeOptions}
                 onChange={(val) => setScopeClientId(val)}
-                placeholder="All Colleges & Demo"
-                searchPlaceholder="Search college or scope..."
-                ariaLabel="Filter by college or course scope"
+                placeholder="All Courses"
+                searchPlaceholder="Search client..."
+                ariaLabel="Filter by client assignment"
               />
             )}
           </div>
@@ -1068,6 +1061,27 @@ export default function ProctoringRecordingsPage() {
                   Delete Videos ({formatBytes(selectedAssessment.totalVideoBytes)})
                 </Button>
               )}
+              {viewer?.canDelete && selectedAssessment && (
+                <Button
+                  type="button"
+                  onClick={() =>
+                    setDeleteTarget({
+                      mode: 'purge_assignment',
+                      assignmentId: selectedAssessment.assignmentId,
+                      title: `Delete Assessment "${selectedAssessment.assignmentTitle}"`,
+                      description: `Permanently delete "${selectedAssessment.assignmentTitle}" along with all student submissions, proctoring logs, and video/snapshot files on disk.`,
+                      bytesToFree: selectedAssessment.totalVideoBytes,
+                    })
+                  }
+                  variant="outline"
+                  size="sm"
+                  className="border-slate-200 bg-white text-rose-700 hover:bg-rose-50 hover:border-rose-200 text-[13px] font-medium h-9 px-3 gap-1.5 cursor-pointer"
+                  title="Permanently delete this assessment and all associated files"
+                >
+                  <Trash2 size={14} />
+                  Delete Assessment
+                </Button>
+              )}
             </div>
           </div>
         </header>
@@ -1245,67 +1259,19 @@ export default function ProctoringRecordingsPage() {
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
               {/* Session Queue Column */}
               <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col max-h-[780px]">
-                <div className="px-4 py-3.5 border-b border-slate-200 space-y-3 bg-white">
+                <div className="px-4 py-3.5 border-b border-slate-200 bg-white">
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2 text-[14px] font-semibold text-slate-900">
                       <Users size={15} className="text-slate-600" />
                       Recorded Sessions ({filtered.length})
                     </span>
                   </div>
-
-                  {/* Violation Status Filter Chips */}
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setViolationFilter('ALL')}
-                      className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border cursor-pointer transition-colors ${
-                        violationFilter === 'ALL'
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      All ({searchMatches.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViolationFilter('EXCEEDED')}
-                      className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border cursor-pointer transition-colors ${
-                        violationFilter === 'EXCEEDED'
-                          ? 'bg-rose-600 text-white border-rose-600'
-                          : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                      }`}
-                    >
-                      Exceeded ({exceededCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViolationFilter('ANY_FLAGS')}
-                      className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border cursor-pointer transition-colors ${
-                        violationFilter === 'ANY_FLAGS'
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      Any Flags ({anyFlagCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViolationFilter('CLEAN')}
-                      className={`px-2.5 py-1 rounded-lg text-[12px] font-medium border cursor-pointer transition-colors ${
-                        violationFilter === 'CLEAN'
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                      }`}
-                    >
-                      Clean ({cleanCount})
-                    </button>
-                  </div>
                 </div>
 
                 <div className="overflow-y-auto divide-y divide-slate-200 flex-1 bg-white">
                   {filtered.length === 0 ? (
                     <div className="p-8 text-center text-[13px] text-slate-500">
-                      {loading ? 'Loading recordings...' : 'No recorded proctoring sessions match this filter.'}
+                      {loading ? 'Loading recordings...' : 'No recorded proctoring sessions available.'}
                     </div>
                   ) : (
                     filtered.map((rec) => {
@@ -1759,9 +1725,15 @@ export default function ProctoringRecordingsPage() {
 
             <div className="p-5 space-y-3 text-[13px] text-slate-700">
               <p>{deleteTarget.description}</p>
-              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">
-                Safe cleanup: Student scores, code submissions, and violation logs are kept intact — only the video files on server disk ({formatBytes(deleteTarget.bytesToFree)}) will be removed.
-              </div>
+              {deleteTarget.mode === 'purge_assignment' ? (
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-medium">
+                  Permanent removal: The assessment record, all student submissions, violation logs, and any video or snapshot files on server disk will be permanently deleted.
+                </div>
+              ) : (
+                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">
+                  Safe cleanup: Student scores, code submissions, and violation logs are kept intact — only the video files on server disk ({formatBytes(deleteTarget.bytesToFree)}) will be removed.
+                </div>
+              )}
             </div>
 
             <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
@@ -1783,7 +1755,11 @@ export default function ProctoringRecordingsPage() {
                 className="bg-rose-600 hover:bg-rose-700 text-white text-[13px] gap-1.5 cursor-pointer"
               >
                 <Trash2 size={13} />
-                {isDeleting ? 'Deleting...' : 'Delete Videos'}
+                {isDeleting
+                  ? 'Deleting...'
+                  : deleteTarget.mode === 'purge_assignment'
+                  ? 'Delete Assessment'
+                  : 'Delete Videos'}
               </Button>
             </div>
           </div>

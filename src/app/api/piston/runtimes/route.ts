@@ -64,7 +64,7 @@ export async function GET() {
       });
     }
     return NextResponse.json(
-      { error: 'Piston runtime server is currently unavailable' },
+      { error: 'Compiler runtime service is currently unavailable' },
       { status: 503, headers: getCorsHeaders() }
     );
   }

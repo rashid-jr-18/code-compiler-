@@ -842,7 +842,7 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
               </div>
               {missingStandardLanguages.length > 0 && (
                 <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                  Not installed on Piston server ({missingStandardLanguages.length}): {missingStandardLanguages.map((l) => l.name).join(', ')}
+                  Unavailable runtimes ({missingStandardLanguages.length}): {missingStandardLanguages.map((l) => l.name).join(', ')}
                 </p>
               )}
             </div>

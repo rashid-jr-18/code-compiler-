@@ -423,16 +423,34 @@ export function startInteractiveSession(
 
   let collectedCompileText = '';
   let collectedStderrText = '';
+  let rawCompileBuffer = '';
+  let compileBufferFlushed = false;
+
+  const flushCompileBuffer = () => {
+    if (compileBufferFlushed) return;
+    compileBufferFlushed = true;
+    const cleaned = stripNonFatalPistonWarnings(rawCompileBuffer);
+    rawCompileBuffer = '';
+    if (cleaned) {
+      const text = cleaned.endsWith('\n') ? cleaned : `${cleaned}\n`;
+      collectedCompileText += text;
+      sess.chunks.push({ seq: sess.chunks.length, stream: 'compile', data: text });
+    }
+  };
 
   const pushChunk = (stream: InteractiveChunk['stream'], data: string) => {
     if (!data) return;
+    if (stream === 'compile') {
+      compileBufferFlushed = false;
+      rawCompileBuffer += data;
+      return;
+    }
     let text = data;
-    if (stream === 'compile' || stream === 'stderr') {
+    if (stream === 'stderr') {
       const cleaned = stripNonFatalPistonWarnings(text);
       if (!cleaned) return;
       text = text.includes('\n') && !cleaned.endsWith('\n') ? `${cleaned}\n` : cleaned;
-      if (stream === 'compile') collectedCompileText += text;
-      else collectedStderrText += text;
+      collectedStderrText += text;
     }
     sess.chunks.push({ seq: sess.chunks.length, stream, data: text });
     notifyWaiters(sess);
@@ -455,8 +473,12 @@ export function startInteractiveSession(
     }
 
     if (msg.type === 'stage') {
-      if (msg.stage === 'compile') sess.stage = 'compile';
-      else if (msg.stage === 'run') sess.stage = 'run';
+      if (msg.stage === 'compile') {
+        sess.stage = 'compile';
+      } else if (msg.stage === 'run') {
+        flushCompileBuffer();
+        sess.stage = 'run';
+      }
       notifyWaiters(sess);
       return;
     }
@@ -475,6 +497,7 @@ export function startInteractiveSession(
 
     if (msg.type === 'exit') {
       if (msg.stage === 'compile') {
+        flushCompileBuffer();
         sess.compileExitCode = msg.code ?? 0;
         if (sess.compileExitCode !== 0) {
           sess.exitCode = sess.compileExitCode;
@@ -486,6 +509,7 @@ export function startInteractiveSession(
         return;
       }
       if (msg.stage === 'run') {
+        flushCompileBuffer();
         const runCode = msg.code ?? 0;
         if (
           runCode !== 0 &&
@@ -504,7 +528,8 @@ export function startInteractiveSession(
     }
 
     if (msg.type === 'error') {
-      sess.errorMessage = msg.message || 'Piston interactive execution error';
+      flushCompileBuffer();
+      sess.errorMessage = msg.message || 'Interactive execution error';
       sess.done = true;
       sess.stage = 'error';
       notifyWaiters(sess);
@@ -540,7 +565,7 @@ export function startInteractiveSession(
 
       const headerStr = headerBuffer.subarray(0, headerEnd).toString('utf8');
       if (!/^HTTP\/1\.[01]\s+101\b/i.test(headerStr)) {
-        sess.errorMessage = `Piston WebSocket rejected connection: ${headerStr.split('\r\n')[0]}`;
+        sess.errorMessage = `Execution service connection rejected: ${headerStr.split('\r\n')[0]}`;
         sess.stage = 'error';
         sess.done = true;
         socket?.destroy();
@@ -587,7 +612,7 @@ export function startInteractiveSession(
     if (!sess.done) {
       sess.errorMessage =
         (err as NodeJS.ErrnoException)?.code === 'ECONNREFUSED'
-          ? `Piston engine is not reachable at ${PISTON_DEFAULT_URL}. Ensure the Piston container is running.`
+          ? 'Compiler service is temporarily unreachable. Please try again shortly.'
           : err.message || 'WebSocket connection error';
       sess.stage = 'error';
       sess.done = true;
@@ -596,6 +621,7 @@ export function startInteractiveSession(
   });
 
   socket.on('close', () => {
+    flushCompileBuffer();
     if (!sess.done && !stoppedManually) {
       sess.done = true;
       sess.stage = sess.errorMessage ? 'error' : 'done';
