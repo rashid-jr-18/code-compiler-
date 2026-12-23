@@ -41,7 +41,15 @@ export default function QuestionSolver({ question, onBack }: QuestionSolverProps
   const { setTheme, resolvedTheme } = useTheme();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
+  const [debugCaseIdx, setDebugCaseIdx] = useState<number | null>(null);
   const { preferences, updatePreference } = useEditorPreferences();
+
+  const publicTestCases = question.testCases.filter((tc, idx) => !(tc.isHidden ?? idx >= 2));
+
+  const openDebugger = (caseIdx: number | null = null) => {
+    setDebugCaseIdx(caseIdx);
+    setIsDebugOpen(true);
+  };
 
   const {
     selectedLanguage,
@@ -245,6 +253,9 @@ int main() {
       let totalScore = 0;
       let maxScore = 0;
       let passedTests = 0;
+      let hasCompileError = false;
+      let hasTimeLimit = false;
+      let hasRuntimeError = false;
 
       if (isDataScienceQuestion) {
         const response = await fetch('/compiler/api/notebook/execute', {
@@ -263,6 +274,8 @@ int main() {
         if (Array.isArray(dsRes.images)) {
           setDsImages(dsRes.images);
         }
+        if (dsRes.overallStatus === 'Compilation Error') hasCompileError = true;
+        else if (dsRes.overallStatus === 'Runtime Error') hasRuntimeError = true;
 
         if (Array.isArray(dsRes.testResults)) {
           for (const tr of dsRes.testResults) {
@@ -286,6 +299,7 @@ int main() {
           }
         } else {
           const errMsg = dsRes.stderr || dsRes.error || 'Execution failed';
+          hasRuntimeError = true;
           for (const testCase of question.testCases) {
             maxScore += testCase.points;
             results.push({
@@ -323,11 +337,18 @@ int main() {
           const actualOutput = result.stdout || '';
           const normalizedActual = normalizeOutput(actualOutput);
           const normalizedExpected = normalizeOutput(testCase.expectedOutput);
-          const passed = normalizedActual === normalizedExpected && result.status.id === 3;
+          const statusId = result.status?.id;
+          const passed = normalizedActual === normalizedExpected && statusId === 3;
 
           if (passed) {
             totalScore += testCase.points;
             passedTests++;
+          } else if (statusId === 6) {
+            hasCompileError = true;
+          } else if (statusId === 5) {
+            hasTimeLimit = true;
+          } else if (statusId !== 3) {
+            hasRuntimeError = true;
           }
 
           results.push({
@@ -336,7 +357,7 @@ int main() {
             actualOutput: actualOutput.trim(),
             expectedOutput: testCase.expectedOutput.trim(),
             executionTime: parseFloat(result.time || '0'),
-            error: result.stderr || result.compile_output || undefined,
+            error: result.stderr || result.compile_output || (statusId !== 3 ? result.status?.description : undefined),
             points: passed ? testCase.points : 0,
             maxPoints: testCase.points,
           });
@@ -345,7 +366,16 @@ int main() {
 
       setTestResults(results);
 
-      const overallStatus: 'Accepted' | 'Wrong Answer' = passedTests === results.length ? 'Accepted' : 'Wrong Answer';
+      const overallStatus: SubmissionResult['overallStatus'] =
+        passedTests === results.length
+          ? 'Accepted'
+          : hasCompileError
+          ? 'Compilation Error'
+          : hasTimeLimit
+          ? 'Time Limit Exceeded'
+          : hasRuntimeError
+          ? 'Runtime Error'
+          : 'Wrong Answer';
 
       const submission: SubmissionResult = {
         questionId: question.id,
@@ -454,7 +484,7 @@ int main() {
               </div>
               <div className="flex items-center gap-2">
                 <Button
-                  onClick={() => setIsDebugOpen(true)}
+                  onClick={() => openDebugger(null)}
                   variant="outline"
                   size="sm"
                   className="h-7 text-xs border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 flex items-center gap-1"
@@ -586,27 +616,83 @@ int main() {
                         </div>
 
                         {!isHidden ? (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono pt-1">
+                          <div className="space-y-2 text-[11px] font-mono pt-1">
                             <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
-                              <span className="text-slate-400 block text-[10px] uppercase font-bold">Your Output:</span>
-                              <span className={result.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                                {result.actualOutput || '(empty)'}
-                              </span>
+                              <div className="flex items-center justify-between mb-0.5">
+                                <span className="text-slate-400 text-[10px] uppercase font-bold">Input (stdin):</span>
+                                {!result.passed && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const pubIdx = publicTestCases.findIndex((c) => c.id === matchedTc?.id);
+                                      openDebugger(pubIdx >= 0 ? pubIdx : 0);
+                                    }}
+                                    className="text-amber-600 dark:text-amber-400 font-sans font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Bug size={11} /> Debug Case
+                                  </button>
+                                )}
+                              </div>
+                              <pre className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-24 overflow-y-auto">
+                                {matchedTc?.input ? matchedTc.input : '(empty)'}
+                              </pre>
                             </div>
-                            <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
-                              <span className="text-slate-400 block text-[10px] uppercase font-bold">Expected Output:</span>
-                              <span className="text-slate-700 dark:text-slate-300">{result.expectedOutput}</span>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <div className={`p-2 rounded bg-white dark:bg-slate-900 border ${result.passed ? 'border-emerald-300 dark:border-emerald-800' : 'border-rose-300 dark:border-rose-800/80'}`}>
+                                <span className="text-slate-400 block text-[10px] uppercase font-bold mb-0.5">Your Output:</span>
+                                <pre className={`whitespace-pre-wrap max-h-28 overflow-y-auto ${result.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                                  {result.actualOutput || (result.error ? '(no output — error occurred)' : '(empty)')}
+                                </pre>
+                              </div>
+                              <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
+                                <span className="text-slate-400 block text-[10px] uppercase font-bold mb-0.5">Expected Output:</span>
+                                <pre className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-28 overflow-y-auto">
+                                  {result.expectedOutput}
+                                </pre>
+                              </div>
                             </div>
+
+                            {!result.passed && result.error && (
+                              <div className="p-2 rounded bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70">
+                                <span className="text-rose-700 dark:text-rose-300 block text-[10px] uppercase font-bold mb-0.5">Error / Traceback:</span>
+                                <pre className="text-rose-700 dark:text-rose-300 whitespace-pre-wrap max-h-32 overflow-y-auto">
+                                  {result.error}
+                                </pre>
+                              </div>
+                            )}
+
+                            {!result.passed && !result.error && (
+                              <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 rounded px-2.5 py-1.5">
+                                {result.actualOutput
+                                  ? `Output mismatch: your code printed "${result.actualOutput}", expected "${result.expectedOutput}". Check how your code reads input and computes the result.`
+                                  : 'No output produced: verify your code reads from stdin and calls print / output.'}
+                              </div>
+                            )}
                           </div>
                         ) : (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 italic flex items-center justify-between px-1">
-                            <span>{result.passed ? 'Passed hidden evaluation test.' : 'Failed critical boundary/edge test.'}</span>
-                            <button
-                              onClick={() => setIsDebugOpen(true)}
-                              className="text-amber-600 dark:text-amber-400 not-italic font-semibold hover:underline flex items-center gap-1"
-                            >
-                              <Bug size={11} /> Debug Case
-                            </button>
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 italic flex items-center justify-between px-1">
+                              <span>
+                                {result.passed
+                                  ? 'Passed hidden evaluation test.'
+                                  : result.error
+                                  ? 'Failed hidden test due to a runtime/compile error.'
+                                  : 'Wrong Answer on hidden edge/boundary test (test edge cases via Custom Input in Debug).'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => openDebugger(-1)}
+                                className="text-amber-600 dark:text-amber-400 not-italic font-semibold hover:underline flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                              >
+                                <Bug size={11} /> Debug Case
+                              </button>
+                            </div>
+                            {!result.passed && result.error && (
+                              <pre className="p-2 rounded bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70 text-[11px] font-mono text-rose-700 dark:text-rose-300 whitespace-pre-wrap max-h-28 overflow-y-auto">
+                                {result.error}
+                              </pre>
+                            )}
                           </div>
                         )}
                       </div>
@@ -679,7 +765,7 @@ int main() {
           </Button>
 
           <Button
-            onClick={() => setIsDebugOpen(true)}
+            onClick={() => openDebugger(null)}
             variant="debug"
             size="sm"
             className="h-9 px-3.5 text-xs flex items-center gap-1.5 font-semibold cursor-pointer shadow-xs text-white"
@@ -786,9 +872,10 @@ int main() {
         onClose={() => setIsDebugOpen(false)}
         code={code}
         languageId={selectedLanguage.id}
-        testCases={question.testCases}
+        testCases={publicTestCases}
         defaultStdin={question.sampleInput}
         problemTitle={question.title}
+        initialCaseIndex={debugCaseIdx}
       />
     </div>
   );

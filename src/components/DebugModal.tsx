@@ -31,6 +31,7 @@ interface DebugModalProps {
   testCases?: TestCase[];
   defaultStdin?: string;
   problemTitle?: string;
+  initialCaseIndex?: number | null;
 }
 
 export default function DebugModal({
@@ -40,7 +41,8 @@ export default function DebugModal({
   languageId,
   testCases = [],
   defaultStdin = '',
-  problemTitle
+  problemTitle,
+  initialCaseIndex = null
 }: DebugModalProps) {
   const [activeCaseIndex, setActiveCaseIndex] = useState<number>(testCases.length > 0 ? 0 : -1);
   const [customStdin, setCustomStdin] = useState<string>('');
@@ -54,7 +56,17 @@ export default function DebugModal({
   // Initialize input when modal opens or testCases change
   useEffect(() => {
     if (isOpen) {
-      if (testCases.length > 0) {
+      if (initialCaseIndex === -1) {
+        setActiveCaseIndex(-1);
+        setCustomStdin(defaultStdin || testCases[0]?.input || '');
+      } else if (
+        typeof initialCaseIndex === 'number' &&
+        initialCaseIndex >= 0 &&
+        initialCaseIndex < testCases.length
+      ) {
+        setActiveCaseIndex(initialCaseIndex);
+        setCustomStdin(testCases[initialCaseIndex].input || '');
+      } else if (testCases.length > 0) {
         setActiveCaseIndex(0);
         setCustomStdin(testCases[0].input || '');
       } else {
@@ -64,7 +76,7 @@ export default function DebugModal({
       setDebugResult(null);
       setActiveTab('console');
     }
-  }, [isOpen, testCases, defaultStdin]);
+  }, [isOpen, testCases, defaultStdin, initialCaseIndex]);
 
   if (!isOpen) return null;
 
