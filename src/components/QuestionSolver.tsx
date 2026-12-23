@@ -42,6 +42,7 @@ export default function QuestionSolver({ question, onBack }: QuestionSolverProps
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const [debugCaseIdx, setDebugCaseIdx] = useState<number | null>(null);
+  const [selectedResultCaseIdx, setSelectedResultCaseIdx] = useState(0);
   const { preferences, updatePreference } = useEditorPreferences();
 
   const publicTestCases = question.testCases.filter((tc, idx) => !(tc.isHidden ?? idx >= 2));
@@ -365,6 +366,8 @@ int main() {
       }
 
       setTestResults(results);
+      const firstFailedIdx = results.findIndex((r) => !r.passed);
+      setSelectedResultCaseIdx(firstFailedIdx >= 0 ? firstFailedIdx : 0);
 
       const overallStatus: SubmissionResult['overallStatus'] =
         passedTests === results.length
@@ -587,138 +590,204 @@ int main() {
                   </div>
                 </div>
                 
-                <div className="space-y-2 pt-2">
-                  {testResults.map((result, index) => {
-                    const matchedTc = question.testCases[index];
-                    const isHidden = matchedTc?.isHidden ?? index >= 2;
+                {/* LeetCode-style Case Selector Tabs (shows both passed & failed cases cleanly) */}
+                {testResults.length > 0 && (() => {
+                  const safeIdx =
+                    selectedResultCaseIdx >= 0 && selectedResultCaseIdx < testResults.length
+                      ? selectedResultCaseIdx
+                      : 0;
+                  const activeRes = testResults[safeIdx];
+                  const matchedTc = question.testCases[safeIdx];
+                  const isHidden = matchedTc?.isHidden ?? safeIdx >= 2;
 
-                    return (
-                      <div key={result.testCaseId} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-300 dark:border-slate-700 space-y-2">
-                        <div className="flex items-center justify-between">
+                  return (
+                    <div className="space-y-3 pt-1">
+                      <div className="flex items-center gap-1.5 pb-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar">
+                        {testResults.map((res, idx) => {
+                          const tcHidden = question.testCases[idx]?.isHidden ?? idx >= 2;
+                          const isSelected = safeIdx === idx;
+                          return (
+                            <button
+                              key={res.testCaseId || idx}
+                              type="button"
+                              onClick={() => setSelectedResultCaseIdx(idx)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-600 shadow-2xs'
+                                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent'
+                              }`}
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full ${
+                                  res.passed ? 'bg-emerald-500' : 'bg-rose-500'
+                                }`}
+                              />
+                              {tcHidden && <Lock size={11} className="text-amber-500" />}
+                              <span>Case {idx + 1}</span>
+                              <span
+                                className={`text-[10px] font-bold ${
+                                  res.passed
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {res.passed ? '✓' : '✗'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Selected Case Inspector (LeetCode vertical stack: Status -> Input -> Output -> Expected -> Error) */}
+                      <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-300 dark:border-slate-700 space-y-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-2">
-                            {result.passed ? (
+                            {activeRes.passed ? (
                               <CheckCircle className="text-emerald-600 dark:text-emerald-400" size={16} />
                             ) : (
                               <XCircle className="text-rose-600 dark:text-rose-400" size={16} />
                             )}
                             <span className="text-slate-900 dark:text-white font-semibold text-xs">
-                              {isHidden ? `🔒 Hidden Test Case ${index + 1} (Critical Boundary Condition)` : `Sample Test Case ${index + 1}`}
+                              {isHidden
+                                ? `Hidden Test Case ${safeIdx + 1} (Edge / Boundary)`
+                                : `Case ${safeIdx + 1} (Sample)`}
+                            </span>
+                            <span
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                                activeRes.passed
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                              }`}
+                            >
+                              {activeRes.passed ? 'Passed' : 'Failed'}
                             </span>
                           </div>
+
                           <div className="flex items-center gap-3 text-xs">
-                            <span className={`font-bold ${result.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                              {result.points}/{result.maxPoints} pts
+                            <span
+                              className={`font-bold ${
+                                activeRes.passed
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              {activeRes.points}/{activeRes.maxPoints} pts
                             </span>
-                            {result.executionTime && (
-                              <span className="text-slate-400">{result.executionTime.toFixed(3)}s</span>
+                            {activeRes.executionTime !== undefined && activeRes.executionTime > 0 && (
+                              <span className="text-slate-400">{activeRes.executionTime.toFixed(3)}s</span>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isHidden) {
+                                  openDebugger(-1);
+                                } else {
+                                  const pubIdx = publicTestCases.findIndex((c) => c.id === matchedTc?.id);
+                                  openDebugger(pubIdx >= 0 ? pubIdx : 0);
+                                }
+                              }}
+                              className="text-amber-600 dark:text-amber-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <Bug size={12} /> Debug Case
+                            </button>
                           </div>
                         </div>
 
                         {!isHidden ? (
-                          <div className="space-y-2 text-[11px] font-mono pt-1">
-                            <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
-                              <div className="flex items-center justify-between mb-0.5">
-                                <span className="text-slate-400 text-[10px] uppercase font-bold">Input (stdin):</span>
-                                {!result.passed && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const pubIdx = publicTestCases.findIndex((c) => c.id === matchedTc?.id);
-                                      openDebugger(pubIdx >= 0 ? pubIdx : 0);
-                                    }}
-                                    className="text-amber-600 dark:text-amber-400 font-sans font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <Bug size={11} /> Debug Case
-                                  </button>
-                                )}
+                          <div className="space-y-2.5 text-xs font-mono">
+                            <div>
+                              <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                Input
                               </div>
-                              <pre className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-24 overflow-y-auto">
+                              <pre className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200 whitespace-pre-wrap max-h-28 overflow-y-auto">
                                 {matchedTc?.input ? matchedTc.input : '(empty)'}
                               </pre>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              <div className={`p-2 rounded bg-white dark:bg-slate-900 border ${result.passed ? 'border-emerald-300 dark:border-emerald-800' : 'border-rose-300 dark:border-rose-800/80'}`}>
-                                <span className="text-slate-400 block text-[10px] uppercase font-bold mb-0.5">Your Output:</span>
-                                <pre className={`whitespace-pre-wrap max-h-28 overflow-y-auto ${result.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                                  {result.actualOutput || (result.error ? '(no output — error occurred)' : '(empty)')}
-                                </pre>
-                              </div>
-                              <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
-                                <span className="text-slate-400 block text-[10px] uppercase font-bold mb-0.5">Expected Output:</span>
-                                <pre className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-28 overflow-y-auto">
-                                  {result.expectedOutput}
-                                </pre>
-                              </div>
-                            </div>
-
-                            {!result.passed && result.error && (
-                              <div className="p-2 rounded bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70">
-                                <span className="text-rose-700 dark:text-rose-300 block text-[10px] uppercase font-bold mb-0.5">Error / Traceback:</span>
-                                <pre className="text-rose-700 dark:text-rose-300 whitespace-pre-wrap max-h-32 overflow-y-auto">
-                                  {result.error}
+                            {!activeRes.passed && activeRes.error && (
+                              <div>
+                                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-1">
+                                  Runtime / Compiler Error
+                                </div>
+                                <pre className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-900/70 text-rose-700 dark:text-rose-300 whitespace-pre-wrap max-h-36 overflow-y-auto">
+                                  {activeRes.error}
                                 </pre>
                               </div>
                             )}
 
-                            {!result.passed && !result.error && (
-                              <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 rounded px-2.5 py-1.5">
-                                {result.actualOutput
-                                  ? `Output mismatch: your code printed "${result.actualOutput}", expected "${result.expectedOutput}". Check how your code reads input and computes the result.`
-                                  : 'No output produced: verify your code reads from stdin and calls print / output.'}
+                            <div>
+                              <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                Output
+                              </div>
+                              <pre
+                                className={`p-2.5 rounded-lg border whitespace-pre-wrap max-h-28 overflow-y-auto ${
+                                  activeRes.passed
+                                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                                }`}
+                              >
+                                {activeRes.actualOutput ||
+                                  (activeRes.error ? '(no output produced — see error above)' : '(empty)')}
+                              </pre>
+                            </div>
+
+                            <div>
+                              <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                Expected
+                              </div>
+                              <pre className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 whitespace-pre-wrap max-h-28 overflow-y-auto">
+                                {activeRes.expectedOutput}
+                              </pre>
+                            </div>
+
+                            {!activeRes.passed && !activeRes.error && (
+                              <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 rounded-lg px-2.5 py-2">
+                                {activeRes.actualOutput
+                                  ? `Output mismatch: got "${activeRes.actualOutput}", expected "${activeRes.expectedOutput}".`
+                                  : 'No output produced: verify your code reads stdin and prints the result.'}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <div className="space-y-1.5">
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 italic flex items-center justify-between px-1">
-                              <span>
-                                {result.passed
-                                  ? 'Passed hidden evaluation test.'
-                                  : result.error
-                                  ? 'Failed hidden test due to a runtime/compile error.'
-                                  : 'Wrong Answer on hidden edge/boundary test (test edge cases via Custom Input in Debug).'}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => openDebugger(-1)}
-                                className="text-amber-600 dark:text-amber-400 not-italic font-semibold hover:underline flex items-center gap-1 cursor-pointer shrink-0 ml-2"
-                              >
-                                <Bug size={11} /> Debug Case
-                              </button>
+                          <div className="space-y-2">
+                            <div className="text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3">
+                              {activeRes.passed
+                                ? 'Passed hidden boundary & edge-case evaluation.'
+                                : activeRes.error
+                                ? 'Execution crashed on this hidden test case. Inspect the error below and test edge cases with Custom Input in Debug.'
+                                : 'Wrong Answer on hidden boundary/edge case. Input and expected output are hidden — test edge cases with Custom Input via Debug Case.'}
                             </div>
-                            {!result.passed && result.error && (
-                              <pre className="p-2 rounded bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70 text-[11px] font-mono text-rose-700 dark:text-rose-300 whitespace-pre-wrap max-h-28 overflow-y-auto">
-                                {result.error}
+                            {!activeRes.passed && activeRes.error && (
+                              <pre className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-900/70 text-xs font-mono text-rose-700 dark:text-rose-300 whitespace-pre-wrap max-h-32 overflow-y-auto">
+                                {activeRes.error}
                               </pre>
                             )}
                           </div>
                         )}
                       </div>
-                    );
-                  })}
 
-                  {dsImages.length > 0 && (
-                    <div className="space-y-3 pt-2">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                        Generated Charts ({dsImages.length})
-                      </h4>
-                      {dsImages.map((imgSrc, idx) => (
-                        <div
-                          key={idx}
-                          className="bg-white rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex justify-center shadow-xs"
-                        >
-                          <img
-                            src={imgSrc}
-                            alt={`Generated Chart ${idx + 1}`}
-                            className="max-w-full max-h-[380px] object-contain rounded-lg"
-                          />
+                      {dsImages.length > 0 && (
+                        <div className="space-y-3 pt-2">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                            Generated Charts ({dsImages.length})
+                          </h4>
+                          {dsImages.map((imgSrc, idx) => (
+                            <div
+                              key={idx}
+                              className="bg-white rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex justify-center shadow-xs"
+                            >
+                              <img
+                                src={imgSrc}
+                                alt={`Generated Chart ${idx + 1}`}
+                                className="max-w-full max-h-[380px] object-contain rounded-lg"
+                              />
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
               </div>
             ) : (
               <div className="text-center py-12 text-slate-500 dark:text-slate-400">
