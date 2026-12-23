@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getAuthenticatedUser } from '@/lib/auth';
 import { ProctorPortalSession, resolveProctorPortalSession } from '@/lib/proctor-auth';
 import { Assignment, Course, ProctoringEvent, ProctoringSession } from '@/types';
 
@@ -21,7 +20,7 @@ export type StoredSessionLike = Partial<ProctoringSession> & {
 };
 
 export interface ProctorViewerScope {
-  kind: 'SUPER_ADMIN' | 'CLIENT_PROCTOR' | 'LTI_ADMIN' | 'LTI_FACULTY';
+  kind: 'SUPER_ADMIN' | 'CLIENT_PROCTOR';
   actor: string;
   organizationName: string;
   clientId?: string;
@@ -75,73 +74,41 @@ export function requireSuperAdmin(
 }
 
 /**
- * Resolves and authorizes the caller for instructor/proctor recording endpoints.
- * OWASP A01: Server-side role + course-ownership verification.
+ * Resolves and authorizes the caller for Proctor Portal recording endpoints.
+ * Strictly requires a valid Proctor Portal session cookie (SUPER_ADMIN or CLIENT_PROCTOR)
+ * so Brightspace LTI cookies never bypass Master Admin / client isolation controls (OWASP A01).
  */
 export function authorizeProctorViewer(req: NextRequest): ProctorViewerScope | NextResponse {
   const portalSession = resolveProctorPortalSession(req);
-  if (portalSession) {
-    if (portalSession.role === 'SUPER_ADMIN') {
-      return {
-        kind: 'SUPER_ADMIN',
-        actor: portalSession.username,
-        organizationName: portalSession.organizationName,
-        unrestricted: true,
-        allowedCourseIds: new Set<string>(),
-        canDelete: true,
-        canManageClients: true,
-      };
-    }
-
-    return {
-      kind: 'CLIENT_PROCTOR',
-      actor: portalSession.username,
-      organizationName: portalSession.organizationName,
-      clientId: portalSession.clientId,
-      unrestricted: false,
-      allowedCourseIds: new Set(portalSession.allowedCourseIds || []),
-      canDelete: false,
-      canManageClients: false,
-    };
-  }
-
-  const user = getAuthenticatedUser(req);
-  if (!user) {
+  if (!portalSession) {
     return NextResponse.json(
       { error: 'Authentication required' },
       { status: 401, headers: { 'Cache-Control': 'no-store, private' } }
     );
   }
 
-  if (user.role === 'ADMIN') {
+  if (portalSession.role === 'SUPER_ADMIN') {
     return {
-      kind: 'LTI_ADMIN',
-      actor: user.id,
-      organizationName: 'LMS Admin',
+      kind: 'SUPER_ADMIN',
+      actor: portalSession.username,
+      organizationName: portalSession.organizationName,
       unrestricted: true,
       allowedCourseIds: new Set<string>(),
-      canDelete: false,
-      canManageClients: false,
+      canDelete: true,
+      canManageClients: true,
     };
   }
 
-  if (user.role === 'FACULTY') {
-    const memberCourses = db.getUserCourses(user.id);
-    return {
-      kind: 'LTI_FACULTY',
-      actor: user.id,
-      organizationName: user.name || 'Course Faculty',
-      unrestricted: false,
-      allowedCourseIds: new Set(memberCourses.map((c) => c.id)),
-      canDelete: false,
-      canManageClients: false,
-    };
-  }
-
-  return NextResponse.json(
-    { error: 'Forbidden: Instructor access required' },
-    { status: 403, headers: { 'Cache-Control': 'no-store, private' } }
-  );
+  return {
+    kind: 'CLIENT_PROCTOR',
+    actor: portalSession.username,
+    organizationName: portalSession.organizationName,
+    clientId: portalSession.clientId,
+    unrestricted: false,
+    allowedCourseIds: new Set(portalSession.allowedCourseIds || []),
+    canDelete: false,
+    canManageClients: false,
+  };
 }
 
 export function resolveSessionIdentity(sessionId: string): {

@@ -103,7 +103,7 @@ interface StorageStats {
 }
 
 interface ViewerMetadata {
-  role: 'SUPER_ADMIN' | 'CLIENT_PROCTOR' | 'LTI_ADMIN' | 'LTI_FACULTY';
+  role: 'SUPER_ADMIN' | 'CLIENT_PROCTOR';
   username: string;
   organizationName: string;
   clientId?: string;
