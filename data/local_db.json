@@ -27,33 +27,6 @@
       "updatedAt": "2026-09-11T06:50:45.876Z"
     },
     {
-      "id": "usr_student_alice",
-      "name": "Alice Johnson",
-      "email": "alice@student.edutech.edu",
-      "role": "LEARNER",
-      "ltiSubject": "d2l_learner_alice_01",
-      "createdAt": "2026-09-11T06:50:45.876Z",
-      "updatedAt": "2026-09-11T06:50:45.876Z"
-    },
-    {
-      "id": "usr_student_bob",
-      "name": "Bob Williams",
-      "email": "bob@student.edutech.edu",
-      "role": "LEARNER",
-      "ltiSubject": "d2l_learner_bob_02",
-      "createdAt": "2026-09-11T06:50:45.876Z",
-      "updatedAt": "2026-09-11T06:50:45.876Z"
-    },
-    {
-      "id": "usr_student_charlie",
-      "name": "Charlie Brown",
-      "email": "charlie@student.edutech.edu",
-      "role": "LEARNER",
-      "ltiSubject": "d2l_learner_charlie_03",
-      "createdAt": "2026-09-11T06:50:45.876Z",
-      "updatedAt": "2026-09-11T06:50:45.876Z"
-    },
-    {
       "id": "usr_student_david",
       "name": "David Miller",
       "email": "david@student.edutech.edu",
@@ -129,51 +102,6 @@
       }
     },
     {
-      "id": "cm_101_alice",
-      "courseId": "crs_cs101",
-      "userId": "usr_student_alice",
-      "role": "LEARNER",
-      "user": {
-        "id": "usr_student_alice",
-        "name": "Alice Johnson",
-        "email": "alice@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_alice_01",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      }
-    },
-    {
-      "id": "cm_101_bob",
-      "courseId": "crs_cs101",
-      "userId": "usr_student_bob",
-      "role": "LEARNER",
-      "user": {
-        "id": "usr_student_bob",
-        "name": "Bob Williams",
-        "email": "bob@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_bob_02",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      }
-    },
-    {
-      "id": "cm_101_charlie",
-      "courseId": "crs_cs101",
-      "userId": "usr_student_charlie",
-      "role": "LEARNER",
-      "user": {
-        "id": "usr_student_charlie",
-        "name": "Charlie Brown",
-        "email": "charlie@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_charlie_03",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      }
-    },
-    {
       "id": "cm_101_david",
       "courseId": "crs_cs101",
       "userId": "usr_student_david",
@@ -244,51 +172,6 @@
         "email": "lovelace@faculty.edutech.edu",
         "role": "FACULTY",
         "ltiSubject": "d2l_faculty_lovelace_202",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      }
-    },
-    {
-      "id": "cm_202_alice",
-      "courseId": "crs_cs202",
-      "userId": "usr_student_alice",
-      "role": "LEARNER",
-      "user": {
-        "id": "usr_student_alice",
-        "name": "Alice Johnson",
-        "email": "alice@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_alice_01",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      }
-    },
-    {
-      "id": "cm_202_bob",
-      "courseId": "crs_cs202",
-      "userId": "usr_student_bob",
-      "role": "LEARNER",
-      "user": {
-        "id": "usr_student_bob",
-        "name": "Bob Williams",
-        "email": "bob@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_bob_02",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      }
-    },
-    {
-      "id": "cm_202_charlie",
-      "courseId": "crs_cs202",
-      "userId": "usr_student_charlie",
-      "role": "LEARNER",
-      "user": {
-        "id": "usr_student_charlie",
-        "name": "Charlie Brown",
-        "email": "charlie@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_charlie_03",
         "createdAt": "2026-09-11T06:50:45.876Z",
         "updatedAt": "2026-09-11T06:50:45.876Z"
       }
@@ -1314,75 +1197,6 @@
   ],
   "assignmentLearners": [
     {
-      "id": "al_101_alice",
-      "assignmentId": "asg_cs101_a1",
-      "learnerId": "usr_student_alice",
-      "status": "EXPORTED",
-      "score": 100,
-      "reviewed": true,
-      "reviewedAt": "2026-09-11T06:50:45.876Z",
-      "reviewedBy": "usr_faculty",
-      "exported": true,
-      "learner": {
-        "id": "usr_student_alice",
-        "name": "Alice Johnson",
-        "email": "alice@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_alice_01",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-09-11T06:50:45.876Z",
-      "exportedAt": "2026-09-11T06:51:02.786Z",
-      "exportedBy": "usr_faculty",
-      "passbackStatus": "SUCCESS",
-      "updatedAt": "2026-09-11T06:51:02.787Z"
-    },
-    {
-      "id": "al_101_bob",
-      "assignmentId": "asg_cs101_a1",
-      "learnerId": "usr_student_bob",
-      "status": "REVIEWED",
-      "score": 70,
-      "reviewed": true,
-      "exported": false,
-      "learner": {
-        "id": "usr_student_bob",
-        "name": "Bob Williams",
-        "email": "bob@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_bob_02",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-09-11T06:50:45.876Z",
-      "reviewedAt": "2026-09-18T04:36:41.981Z",
-      "reviewedBy": "usr_faculty",
-      "updatedAt": "2026-09-18T04:36:41.981Z"
-    },
-    {
-      "id": "al_101_charlie",
-      "assignmentId": "asg_cs101_a1",
-      "learnerId": "usr_student_charlie",
-      "status": "REVIEWED",
-      "score": 50,
-      "reviewed": true,
-      "exported": false,
-      "learner": {
-        "id": "usr_student_charlie",
-        "name": "Charlie Brown",
-        "email": "charlie@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_charlie_03",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-09-11T06:50:45.876Z",
-      "reviewedAt": "2026-09-18T04:36:43.792Z",
-      "reviewedBy": "usr_faculty",
-      "updatedAt": "2026-09-18T04:36:43.792Z"
-    },
-    {
       "id": "al_101_david",
       "assignmentId": "asg_cs101_a1",
       "learnerId": "usr_student_david",
@@ -1460,65 +1274,6 @@
         "email": "grace@student.edutech.edu",
         "role": "LEARNER",
         "ltiSubject": "d2l_learner_grace_07",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-09-11T06:50:45.876Z"
-    },
-    {
-      "id": "al_202_alice",
-      "assignmentId": "asg_cs202_a1",
-      "learnerId": "usr_student_alice",
-      "status": "SUBMITTED",
-      "score": 85,
-      "reviewed": true,
-      "reviewedAt": "2026-09-11T06:50:45.876Z",
-      "reviewedBy": "usr_faculty_lovelace",
-      "exported": false,
-      "learner": {
-        "id": "usr_student_alice",
-        "name": "Alice Johnson",
-        "email": "alice@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_alice_01",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-09-11T06:50:45.876Z"
-    },
-    {
-      "id": "al_202_bob",
-      "assignmentId": "asg_cs202_a1",
-      "learnerId": "usr_student_bob",
-      "status": "ASSIGNED",
-      "score": 0,
-      "reviewed": false,
-      "exported": false,
-      "learner": {
-        "id": "usr_student_bob",
-        "name": "Bob Williams",
-        "email": "bob@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_bob_02",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-09-11T06:50:45.876Z"
-    },
-    {
-      "id": "al_202_charlie",
-      "assignmentId": "asg_cs202_a1",
-      "learnerId": "usr_student_charlie",
-      "status": "ASSIGNED",
-      "score": 0,
-      "reviewed": false,
-      "exported": false,
-      "learner": {
-        "id": "usr_student_charlie",
-        "name": "Charlie Brown",
-        "email": "charlie@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_charlie_03",
         "createdAt": "2026-09-11T06:50:45.876Z",
         "updatedAt": "2026-09-11T06:50:45.876Z"
       },
@@ -1606,63 +1361,6 @@
       "createdAt": "2026-09-11T06:50:45.876Z"
     },
     {
-      "id": "al_1791195360292_8v3p38",
-      "assignmentId": "asg_1791195360292_lm7qhy",
-      "learnerId": "usr_student_alice",
-      "status": "ASSIGNED",
-      "score": 0,
-      "reviewed": false,
-      "exported": false,
-      "learner": {
-        "id": "usr_student_alice",
-        "name": "Alice Johnson",
-        "email": "alice@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_alice_01",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-10-05T10:16:00.292Z"
-    },
-    {
-      "id": "al_1791195360292_o7lmg9",
-      "assignmentId": "asg_1791195360292_lm7qhy",
-      "learnerId": "usr_student_bob",
-      "status": "ASSIGNED",
-      "score": 0,
-      "reviewed": false,
-      "exported": false,
-      "learner": {
-        "id": "usr_student_bob",
-        "name": "Bob Williams",
-        "email": "bob@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_bob_02",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-10-05T10:16:00.292Z"
-    },
-    {
-      "id": "al_1791195360292_97yu7l",
-      "assignmentId": "asg_1791195360292_lm7qhy",
-      "learnerId": "usr_student_charlie",
-      "status": "ASSIGNED",
-      "score": 0,
-      "reviewed": false,
-      "exported": false,
-      "learner": {
-        "id": "usr_student_charlie",
-        "name": "Charlie Brown",
-        "email": "charlie@student.edutech.edu",
-        "role": "LEARNER",
-        "ltiSubject": "d2l_learner_charlie_03",
-        "createdAt": "2026-09-11T06:50:45.876Z",
-        "updatedAt": "2026-09-11T06:50:45.876Z"
-      },
-      "createdAt": "2026-10-05T10:16:00.292Z"
-    },
-    {
       "id": "al_1791195360292_8ujl6u",
       "assignmentId": "asg_1791195360292_lm7qhy",
       "learnerId": "usr_student_david",
@@ -1742,43 +1440,7 @@
   "submissions": [],
   "streaks": [
     {
-      "userId": "usr_student_alice",
-      "currentStreak": 1,
-      "maxStreak": 3,
-      "lastActiveDate": "2026-09-23",
-      "totalSolved": 2,
-      "totalSubmissions": 6,
-      "activityDates": {
-        "2026-09-23": 3,
-        "2026-09-22": 3
-      }
-    },
-    {
       "userId": "usr_faculty",
-      "currentStreak": 1,
-      "maxStreak": 3,
-      "lastActiveDate": "2026-09-23",
-      "totalSolved": 2,
-      "totalSubmissions": 5,
-      "activityDates": {
-        "2026-09-23": 2,
-        "2026-09-22": 3
-      }
-    },
-    {
-      "userId": "usr_student_bob",
-      "currentStreak": 1,
-      "maxStreak": 3,
-      "lastActiveDate": "2026-09-23",
-      "totalSolved": 2,
-      "totalSubmissions": 5,
-      "activityDates": {
-        "2026-09-23": 2,
-        "2026-09-22": 3
-      }
-    },
-    {
-      "userId": "usr_student_charlie",
       "currentStreak": 1,
       "maxStreak": 3,
       "lastActiveDate": "2026-09-23",
@@ -2030,5 +1692,6 @@
       "createdAt": "2026-12-22T08:34:18.263Z",
       "updatedAt": "2026-12-22T08:34:18.263Z"
     }
-  ]
+  ],
+  "proctoringSessions": []
 }
