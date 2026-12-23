@@ -18,15 +18,12 @@ import {
   Play, 
   CheckCircle, 
   XCircle, 
-  Clock, 
-  MemoryStick, 
   Target,
   Code2,
   Zap,
   Settings,
   Bug,
-  Lock,
-  MessageSquare
+  Lock
 } from 'lucide-react';
 import ResizableSplitPane from '@/components/ui/ResizableSplitPane';
 import { useEditorPreferences } from '@/hooks/useEditorPreferences';
@@ -40,7 +37,7 @@ interface QuestionSolverProps {
   onOpenCommunity?: (questionId: string, questionTitle: string) => void;
 }
 
-export default function QuestionSolver({ question, onBack, onOpenCommunity }: QuestionSolverProps) {
+export default function QuestionSolver({ question, onBack }: QuestionSolverProps) {
   const { setTheme, resolvedTheme } = useTheme();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
@@ -676,7 +673,7 @@ int main() {
             ) : (
               <>
                 <Play size={13} fill="currentColor" />
-                <span>Run</span>
+                <span>Run Tests</span>
               </>
             )}
           </Button>
@@ -729,123 +726,35 @@ int main() {
           }}
         />
       </div>
-
-      {/* Bottom Action Footer */}
-      <div className="px-4 py-3 bg-slate-100/90 dark:bg-slate-900/90 border-t border-slate-300 dark:border-slate-800 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center gap-1.5">
-            <Clock size={13} />
-            <span>Time: {question.timeLimit}s</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <MemoryStick size={13} />
-            <span>Memory: {question.memoryLimit}MB</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={() => setIsDebugOpen(true)}
-            variant="debug"
-            className="flex items-center gap-1.5 font-semibold px-4 py-2 text-xs cursor-pointer shadow-xs text-white"
-          >
-            <Bug size={14} />
-            <span>Debug</span>
-          </Button>
-
-          <Button
-            onClick={runTestCases}
-            disabled={isLoading}
-            variant="success"
-            className="flex items-center gap-2 text-white shadow-sm font-semibold px-5 py-2 cursor-pointer"
-          >
-            {isLoading ? (
-              <>
-                <Zap size={15} className="animate-spin" />
-                <span>Running...</span>
-              </>
-            ) : (
-              <>
-                <Play size={15} fill="currentColor" />
-                <span>Run Tests</span>
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
     </div>
   );
 
   return (
     <div className="space-y-4">
-      {/* Top Navigation & Action Header (LeetCode Style) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
-        <div className="flex items-center gap-3">
-          <Button
-            onClick={onBack}
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-1.5 border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <ArrowLeft size={15} />
-            <span>Back</span>
-          </Button>
-          
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{question.title}</h1>
-            <span className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${
-              question.difficulty === 'Easy' ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30' :
-              question.difficulty === 'Medium' ? 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/30' :
-              'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/30'
-            }`}>
-              {question.difficulty}
-            </span>
-            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
-              {question.category}
-            </span>
-          </div>
-        </div>
-
-        {/* Top Run & Debug Buttons (LeetCode Header Style) */}
-        <div className="flex items-center gap-2">
-          {onOpenCommunity && (
-            <Button
-              onClick={() => onOpenCommunity(question.id, question.title)}
-              variant="outline"
-              className="flex items-center gap-1.5 font-semibold px-3 text-xs h-9 border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
-            >
-              <MessageSquare size={14} />
-              <span>Discuss</span>
-            </Button>
-          )}
-
-          <Button
-            onClick={() => setIsDebugOpen(true)}
-            variant="debug"
-            className="flex items-center gap-1.5 text-white shadow-sm font-semibold px-3.5 text-xs h-9 cursor-pointer"
-          >
-            <Bug size={14} />
-            <span>Debug</span>
-          </Button>
-
-          <Button
-            onClick={runTestCases}
-            disabled={isLoading}
-            variant="success"
-            className="flex items-center gap-2 text-white shadow-sm font-semibold px-4 text-xs h-9 cursor-pointer"
-          >
-            {isLoading ? (
-              <>
-                <Zap size={14} className="animate-spin" />
-                <span>Running...</span>
-              </>
-            ) : (
-              <>
-                <Play size={14} fill="currentColor" />
-                <span>Run Tests</span>
-              </>
-            )}
-          </Button>
+      {/* Top Navigation Header */}
+      <div className="flex flex-wrap items-center gap-3 pb-2">
+        <Button
+          onClick={onBack}
+          variant="outline"
+          size="sm"
+          className="flex items-center gap-1.5 border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+        >
+          <ArrowLeft size={15} />
+          <span>Back</span>
+        </Button>
+        
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{question.title}</h1>
+          <span className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${
+            question.difficulty === 'Easy' ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30' :
+            question.difficulty === 'Medium' ? 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/30' :
+            'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/30'
+          }`}>
+            {question.difficulty}
+          </span>
+          <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+            {question.category}
+          </span>
         </div>
       </div>
 
