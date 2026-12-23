@@ -2,12 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { Editor } from '@monaco-editor/react';
-import { motion } from 'framer-motion';
 import { useEditorStore } from '@/store/editorStore';
 import { useQuestionStore } from '@/store/questionStore';
 import { Question, TestResult, SubmissionResult, ExecutionResult } from '@/types';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import toast from 'react-hot-toast';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useTheme } from '@/components/ThemeProvider';
@@ -18,12 +16,19 @@ import {
   Play, 
   CheckCircle, 
   XCircle, 
-  Target,
   Code2,
   Zap,
   Settings,
   Bug,
-  Lock
+  Lock,
+  CheckSquare,
+  Terminal,
+  Plus,
+  X,
+  ChevronUp,
+  ChevronDown,
+  RotateCcw,
+  FileText
 } from 'lucide-react';
 import ResizableSplitPane from '@/components/ui/ResizableSplitPane';
 import { useEditorPreferences } from '@/hooks/useEditorPreferences';
@@ -43,9 +48,16 @@ export default function QuestionSolver({ question, onBack }: QuestionSolverProps
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const [debugCaseIdx, setDebugCaseIdx] = useState<number | null>(null);
   const [selectedResultCaseIdx, setSelectedResultCaseIdx] = useState(0);
+  const [bottomTab, setBottomTab] = useState<'testcase' | 'result'>('testcase');
+  const [isBottomDrawerOpen, setIsBottomDrawerOpen] = useState(true);
+  const [selectedTestcaseIdx, setSelectedTestcaseIdx] = useState(0);
+  const [editedSampleInputs, setEditedSampleInputs] = useState<Record<string, string>>({});
+  const [customCases, setCustomCases] = useState<Array<{ id: string; input: string }>>([]);
+  const [customRunResults, setCustomRunResults] = useState<Array<{ id: string; label: string; input: string; actualOutput: string; error?: string; executionTime?: number }>>([]);
   const { preferences, updatePreference } = useEditorPreferences();
 
   const publicTestCases = question.testCases.filter((tc, idx) => !(tc.isHidden ?? idx >= 2));
+  const hiddenTestCasesCount = Math.max(0, question.testCases.length - publicTestCases.length);
 
   const openDebugger = (caseIdx: number | null = null) => {
     setDebugCaseIdx(caseIdx);
@@ -65,9 +77,7 @@ export default function QuestionSolver({ question, onBack }: QuestionSolverProps
   
   const [testResults, setTestResults] = useState<TestResult[]>([]);
   const [dsImages, setDsImages] = useState<string[]>([]);
-  const [showHidden, setShowHidden] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null);
-  const [activeTab, setActiveTab] = useState('description');
 
   const isDataScienceQuestion = checkDataScienceQuestion(question);
 
@@ -85,6 +95,19 @@ export default function QuestionSolver({ question, onBack }: QuestionSolverProps
       }
     }
   }, [question.id, availableLanguages, selectedLanguage.id, setSelectedLanguage]);
+
+  // Reset test cases & results when switching questions
+  useEffect(() => {
+    setTestResults([]);
+    setCustomRunResults([]);
+    setDsImages([]);
+    setSubmissionResult(null);
+    setEditedSampleInputs({});
+    setCustomCases([]);
+    setSelectedTestcaseIdx(0);
+    setSelectedResultCaseIdx(0);
+    setBottomTab('testcase');
+  }, [question.id]);
 
   // Set default code when question or language changes
   useEffect(() => {
@@ -246,7 +269,10 @@ int main() {
     }
     setIsLoading(true);
     setTestResults([]);
+    setCustomRunResults([]);
     setDsImages([]);
+    setBottomTab('result');
+    setIsBottomDrawerOpen(true);
     const toastId = toast.loading(isDataScienceQuestion ? 'Running Data Science cell & generating charts...' : 'Running test cases...');
 
     try {
@@ -369,6 +395,71 @@ int main() {
       const firstFailedIdx = results.findIndex((r) => !r.passed);
       setSelectedResultCaseIdx(firstFailedIdx >= 0 ? firstFailedIdx : 0);
 
+      // Run any custom test cases or edited sample inputs so the learner sees their output inside Test Result
+      const customRunsToExecute: Array<{ id: string; label: string; input: string }> = [
+        ...publicTestCases
+          .map((tc, idx) => ({ tc, idx }))
+          .filter(({ tc }) => editedSampleInputs[tc.id] !== undefined && editedSampleInputs[tc.id] !== tc.input)
+          .map(({ tc, idx }) => ({
+            id: `edited_${tc.id}`,
+            label: `Edited Case ${idx + 1}`,
+            input: editedSampleInputs[tc.id],
+          })),
+        ...customCases.map((cc, idx) => ({
+          id: cc.id,
+          label: `Custom ${idx + 1}`,
+          input: cc.input,
+        })),
+      ];
+
+      if (customRunsToExecute.length > 0) {
+        const extraResults: Array<{ id: string; label: string; input: string; actualOutput: string; error?: string; executionTime?: number }> = [];
+        for (const cr of customRunsToExecute) {
+          if (isDataScienceQuestion) {
+            const dsCustomRes = await fetch('/compiler/api/notebook/execute', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                code,
+                stdin: cr.input,
+                questionTitle: question.title,
+                questionDescription: question.description,
+                category: question.category,
+                tags: question.tags,
+              }),
+            }).then((r) => r.json()).catch(() => null);
+
+            extraResults.push({
+              id: cr.id,
+              label: cr.label,
+              input: cr.input,
+              actualOutput: String(dsCustomRes?.stdout || '').trim(),
+              error: dsCustomRes?.stderr || dsCustomRes?.error || undefined,
+            });
+          } else {
+            const pRes: ExecutionResult | null = await fetch('/compiler/api/piston/execute', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                source_code: code,
+                language_id: selectedLanguage.id,
+                stdin: cr.input,
+              }),
+            }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+            extraResults.push({
+              id: cr.id,
+              label: cr.label,
+              input: cr.input,
+              actualOutput: String(pRes?.stdout || '').trim(),
+              error: pRes?.stderr || pRes?.compile_output || (pRes && pRes.status?.id !== 3 ? pRes.status?.description : undefined),
+              executionTime: pRes?.time ? parseFloat(pRes.time) : undefined,
+            });
+          }
+        }
+        setCustomRunResults(extraResults);
+      }
+
       const overallStatus: SubmissionResult['overallStatus'] =
         passedTests === results.length
           ? 'Accepted'
@@ -398,8 +489,8 @@ int main() {
       
       if (overallStatus === 'Accepted') {
         toast.success('🎉 All test cases passed!', { id: toastId });
-        setActiveTab('results');
-        // Record solved streak
+        setBottomTab('result');
+        setIsBottomDrawerOpen(true);
         fetch('/compiler/api/users/streak', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -407,8 +498,8 @@ int main() {
         }).catch(() => {});
       } else {
         toast.error(`${passedTests}/${results.length} test cases passed`, { id: toastId });
-        setActiveTab('results');
-        // Record active participation streak
+        setBottomTab('result');
+        setIsBottomDrawerOpen(true);
         fetch('/compiler/api/users/streak', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -416,384 +507,88 @@ int main() {
         }).catch(() => {});
       }
       
-    } catch (error) {
+    } catch {
       toast.error('Failed to run test cases', { id: toastId });
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Left Panel: Problem Description, Test Cases, Results
+  const testcaseItems = [
+    ...publicTestCases.map((tc, idx) => ({
+      id: tc.id,
+      label: `Case ${idx + 1}`,
+      isCustom: false,
+      defaultInput: tc.input || '',
+      input: editedSampleInputs[tc.id] !== undefined ? editedSampleInputs[tc.id] : tc.input || '',
+      expectedOutput: tc.expectedOutput || '',
+    })),
+    ...customCases.map((cc, idx) => ({
+      id: cc.id,
+      label: `Custom ${idx + 1}`,
+      isCustom: true,
+      defaultInput: '',
+      input: cc.input,
+      expectedOutput: '',
+    })),
+  ];
+
+  const handleAddCustomTestcase = () => {
+    const newId = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const seedInput = publicTestCases[0]?.input || question.sampleInput || '';
+    setCustomCases((prev) => [...prev, { id: newId, input: seedInput }]);
+    setSelectedTestcaseIdx(publicTestCases.length + customCases.length);
+    setBottomTab('testcase');
+    setIsBottomDrawerOpen(true);
+  };
+
+  // Left Panel: Clean Problem Description (LeetCode Style)
   const leftPanel = (
-    <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm flex flex-col h-[700px] overflow-hidden">
-      <div className="p-3 border-b border-slate-300 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 bg-slate-200 dark:bg-slate-800 rounded-lg p-1 border border-slate-300/70 dark:border-slate-700">
-            <TabsTrigger value="description" className="text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white shadow-xs">
-              Description
-            </TabsTrigger>
-            <TabsTrigger value="testcases" className="text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white shadow-xs">
-              Test Cases
-            </TabsTrigger>
-            <TabsTrigger value="results" className="text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white shadow-xs">
-              Results {submissionResult && `(${submissionResult.passedTests}/${submissionResult.totalTests})`}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+    <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm flex flex-col h-[740px] overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100">
+          <FileText size={15} className="text-blue-600 dark:text-blue-400" />
+          <span>Description</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {submissionResult?.overallStatus === 'Accepted' && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+              Solved <CheckCircle size={12} />
+            </span>
+          )}
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+            {publicTestCases.length} Sample{hiddenTestCasesCount > 0 ? ` • ${hiddenTestCasesCount} Hidden` : ''}
+          </span>
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5">
-        {activeTab === 'description' && (
-          <div className="space-y-4">
-            <div className="prose dark:prose-invert max-w-none">
-              <div className="whitespace-pre-wrap text-slate-700 dark:text-slate-300 leading-relaxed text-sm">
-                {question.description}
-              </div>
-            </div>
-            
-            {/* Display separate Sample Input/Output only if description does not already include example blocks */}
-            {(!question.description?.toLowerCase().includes('example') && (question.sampleInput || question.sampleOutput)) && (
-              <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-                {question.sampleInput && (
-                  <div className="space-y-1.5">
-                    <h4 className="font-semibold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Sample Input:</h4>
-                    <pre className="bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-300 dark:border-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200">{question.sampleInput}</pre>
-                  </div>
-                )}
-                
-                {question.sampleOutput && (
-                  <div className="space-y-1.5">
-                    <h4 className="font-semibold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Sample Output:</h4>
-                    <pre className="bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-300 dark:border-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200">{question.sampleOutput}</pre>
-                  </div>
-                )}
+      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="prose dark:prose-invert max-w-none">
+          <div className="whitespace-pre-wrap text-slate-700 dark:text-slate-300 leading-relaxed text-sm">
+            {question.description}
+          </div>
+        </div>
+
+        {/* Display Sample Input/Output examples */}
+        {(question.sampleInput || question.sampleOutput) && (
+          <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Example
+            </h4>
+            {question.sampleInput && (
+              <div className="space-y-1">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Input:</span>
+                <pre className="bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                  {question.sampleInput}
+                </pre>
               </div>
             )}
-          </div>
-        )}
-
-        {activeTab === 'testcases' && (
-          <div className="space-y-4">
-            {/* Points & Test Cases Overview Header */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Target size={14} className="text-blue-600 dark:text-blue-400" />
-                  <span>Evaluation Test Suite (100 Points Total)</span>
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  2 Public Sample Cases (40 pts) • 2 Hidden Boundary Cases (60 pts)
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  onClick={() => openDebugger(null)}
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 flex items-center gap-1"
-                >
-                  <Bug size={12} />
-                  <span>Interactive Debugger</span>
-                </Button>
-              </div>
-            </div>
-
-            {/* Test Case Cards */}
-            <div className="space-y-3">
-              {question.testCases.map((tc, index) => {
-                const isHidden = tc.isHidden ?? index >= 2;
-                return (
-                  <div 
-                    key={tc.id || index}
-                    className={`p-3.5 rounded-xl border transition-all ${
-                      isHidden 
-                        ? 'bg-amber-500/5 dark:bg-amber-950/20 border-amber-500/20' 
-                        : 'bg-white dark:bg-slate-900/60 border-slate-300 dark:border-slate-800'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        {isHidden ? (
-                          <span className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                            <Lock size={11} /> Hidden Case {index + 1}
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
-                            Sample Case {index + 1}
-                          </span>
-                        )}
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                          {tc.description || (isHidden ? 'Critical Edge / Boundary Case' : 'Standard Case')}
-                        </span>
-                      </div>
-                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        {tc.points} pts
-                      </span>
-                    </div>
-
-                    {!isHidden ? (
-                      <div className="space-y-2 text-xs font-mono">
-                        <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-0.5">Input:</span>
-                          <pre className="p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200 overflow-x-auto whitespace-pre-wrap">{tc.input}</pre>
-                        </div>
-                        <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-0.5">Expected Output:</span>
-                          <pre className="p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 overflow-x-auto whitespace-pre-wrap">{tc.expectedOutput}</pre>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-3 rounded-lg bg-slate-100/80 dark:bg-slate-950/80 border border-slate-300 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <div className="flex items-center gap-2">
-                          <Lock size={14} className="text-amber-500" />
-                          <span>Input & Output protected to evaluate edge cases, constraint limits, and prevent hardcoding.</span>
-                        </div>
-                        <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">Evaluated on Run</span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'results' && (
-          <div>
-            {submissionResult ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-semibold text-slate-900 dark:text-white text-sm">Evaluation Summary</h4>
-                  <div className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                    submissionResult.overallStatus === 'Accepted' 
-                      ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' 
-                      : 'bg-rose-500/20 text-rose-700 dark:text-rose-300 border-rose-500/30'
-                  }`}>
-                    {submissionResult.overallStatus}
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-300 dark:border-slate-700">
-                    <div className="text-lg font-bold text-slate-900 dark:text-white">{submissionResult.passedTests} / {submissionResult.totalTests}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Tests Passed</div>
-                  </div>
-                  <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-300 dark:border-slate-700">
-                    <div className="text-lg font-bold text-slate-900 dark:text-white">{submissionResult.totalScore} / {submissionResult.maxScore}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Total Score (pts)</div>
-                  </div>
-                  <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-300 dark:border-slate-700">
-                    <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                      {Math.round((submissionResult.totalScore / (submissionResult.maxScore || 1)) * 100)}%
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Accuracy</div>
-                  </div>
-                </div>
-                
-                {/* LeetCode-style Case Selector Tabs (shows both passed & failed cases cleanly) */}
-                {testResults.length > 0 && (() => {
-                  const safeIdx =
-                    selectedResultCaseIdx >= 0 && selectedResultCaseIdx < testResults.length
-                      ? selectedResultCaseIdx
-                      : 0;
-                  const activeRes = testResults[safeIdx];
-                  const matchedTc = question.testCases[safeIdx];
-                  const isHidden = matchedTc?.isHidden ?? safeIdx >= 2;
-
-                  return (
-                    <div className="space-y-3 pt-1">
-                      <div className="flex items-center gap-1.5 pb-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar">
-                        {testResults.map((res, idx) => {
-                          const tcHidden = question.testCases[idx]?.isHidden ?? idx >= 2;
-                          const isSelected = safeIdx === idx;
-                          return (
-                            <button
-                              key={res.testCaseId || idx}
-                              type="button"
-                              onClick={() => setSelectedResultCaseIdx(idx)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-600 shadow-2xs'
-                                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent'
-                              }`}
-                            >
-                              <span
-                                className={`w-2 h-2 rounded-full ${
-                                  res.passed ? 'bg-emerald-500' : 'bg-rose-500'
-                                }`}
-                              />
-                              {tcHidden && <Lock size={11} className="text-amber-500" />}
-                              <span>Case {idx + 1}</span>
-                              <span
-                                className={`text-[10px] font-bold ${
-                                  res.passed
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-rose-600 dark:text-rose-400'
-                                }`}
-                              >
-                                {res.passed ? '✓' : '✗'}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Selected Case Inspector (LeetCode vertical stack: Status -> Input -> Output -> Expected -> Error) */}
-                      <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-300 dark:border-slate-700 space-y-3">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2">
-                            {activeRes.passed ? (
-                              <CheckCircle className="text-emerald-600 dark:text-emerald-400" size={16} />
-                            ) : (
-                              <XCircle className="text-rose-600 dark:text-rose-400" size={16} />
-                            )}
-                            <span className="text-slate-900 dark:text-white font-semibold text-xs">
-                              {isHidden
-                                ? `Hidden Test Case ${safeIdx + 1} (Edge / Boundary)`
-                                : `Case ${safeIdx + 1} (Sample)`}
-                            </span>
-                            <span
-                              className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                                activeRes.passed
-                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                              }`}
-                            >
-                              {activeRes.passed ? 'Passed' : 'Failed'}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-3 text-xs">
-                            <span
-                              className={`font-bold ${
-                                activeRes.passed
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
-                              }`}
-                            >
-                              {activeRes.points}/{activeRes.maxPoints} pts
-                            </span>
-                            {activeRes.executionTime !== undefined && activeRes.executionTime > 0 && (
-                              <span className="text-slate-400">{activeRes.executionTime.toFixed(3)}s</span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (isHidden) {
-                                  openDebugger(-1);
-                                } else {
-                                  const pubIdx = publicTestCases.findIndex((c) => c.id === matchedTc?.id);
-                                  openDebugger(pubIdx >= 0 ? pubIdx : 0);
-                                }
-                              }}
-                              className="text-amber-600 dark:text-amber-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                            >
-                              <Bug size={12} /> Debug Case
-                            </button>
-                          </div>
-                        </div>
-
-                        {!isHidden ? (
-                          <div className="space-y-2.5 text-xs font-mono">
-                            <div>
-                              <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                                Input
-                              </div>
-                              <pre className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200 whitespace-pre-wrap max-h-28 overflow-y-auto">
-                                {matchedTc?.input ? matchedTc.input : '(empty)'}
-                              </pre>
-                            </div>
-
-                            {!activeRes.passed && activeRes.error && (
-                              <div>
-                                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-1">
-                                  Runtime / Compiler Error
-                                </div>
-                                <pre className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-900/70 text-rose-700 dark:text-rose-300 whitespace-pre-wrap max-h-36 overflow-y-auto">
-                                  {activeRes.error}
-                                </pre>
-                              </div>
-                            )}
-
-                            <div>
-                              <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                                Output
-                              </div>
-                              <pre
-                                className={`p-2.5 rounded-lg border whitespace-pre-wrap max-h-28 overflow-y-auto ${
-                                  activeRes.passed
-                                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                                    : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300'
-                                }`}
-                              >
-                                {activeRes.actualOutput ||
-                                  (activeRes.error ? '(no output produced — see error above)' : '(empty)')}
-                              </pre>
-                            </div>
-
-                            <div>
-                              <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                                Expected
-                              </div>
-                              <pre className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 whitespace-pre-wrap max-h-28 overflow-y-auto">
-                                {activeRes.expectedOutput}
-                              </pre>
-                            </div>
-
-                            {!activeRes.passed && !activeRes.error && (
-                              <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 rounded-lg px-2.5 py-2">
-                                {activeRes.actualOutput
-                                  ? `Output mismatch: got "${activeRes.actualOutput}", expected "${activeRes.expectedOutput}".`
-                                  : 'No output produced: verify your code reads stdin and prints the result.'}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            <div className="text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3">
-                              {activeRes.passed
-                                ? 'Passed hidden boundary & edge-case evaluation.'
-                                : activeRes.error
-                                ? 'Execution crashed on this hidden test case. Inspect the error below and test edge cases with Custom Input in Debug.'
-                                : 'Wrong Answer on hidden boundary/edge case. Input and expected output are hidden — test edge cases with Custom Input via Debug Case.'}
-                            </div>
-                            {!activeRes.passed && activeRes.error && (
-                              <pre className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-900/70 text-xs font-mono text-rose-700 dark:text-rose-300 whitespace-pre-wrap max-h-32 overflow-y-auto">
-                                {activeRes.error}
-                              </pre>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {dsImages.length > 0 && (
-                        <div className="space-y-3 pt-2">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                            Generated Charts ({dsImages.length})
-                          </h4>
-                          {dsImages.map((imgSrc, idx) => (
-                            <div
-                              key={idx}
-                              className="bg-white rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex justify-center shadow-xs"
-                            >
-                              <img
-                                src={imgSrc}
-                                alt={`Generated Chart ${idx + 1}`}
-                                className="max-w-full max-h-[380px] object-contain rounded-lg"
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            ) : (
-              <div className="text-center py-12 text-slate-500 dark:text-slate-400">
-                <Target size={44} className="mx-auto mb-3 opacity-40" />
-                <p className="text-sm font-medium">No results yet</p>
-                <p className="text-xs">Click &quot;Run Tests&quot; to evaluate against all 4 test cases (100 pts).</p>
+            {question.sampleOutput && (
+              <div className="space-y-1">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Output:</span>
+                <pre className="bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                  {question.sampleOutput}
+                </pre>
               </div>
             )}
           </div>
@@ -802,84 +597,477 @@ int main() {
     </div>
   );
 
-  // Right Panel: Solution Editor & Action Controls
+  // Right Panel: Top Code Editor + Bottom Testcase & Test Result Drawer (LeetCode Style)
+  const totalResultTabsCount = testResults.length + customRunResults.length;
+  const safeResultIdx =
+    selectedResultCaseIdx >= 0 && selectedResultCaseIdx < totalResultTabsCount
+      ? selectedResultCaseIdx
+      : 0;
+  const isCustomResultSelected = safeResultIdx >= testResults.length;
+  const activeCustomResult = isCustomResultSelected
+    ? customRunResults[safeResultIdx - testResults.length]
+    : null;
+  const activeOfficialResult = !isCustomResultSelected ? testResults[safeResultIdx] : null;
+  const activeMatchedTc = !isCustomResultSelected ? question.testCases[safeResultIdx] : undefined;
+  const activeIsHidden = !isCustomResultSelected
+    ? activeMatchedTc?.isHidden ?? safeResultIdx >= 2
+    : false;
+
+  const safeTestcaseIdx =
+    selectedTestcaseIdx >= 0 && selectedTestcaseIdx < testcaseItems.length
+      ? selectedTestcaseIdx
+      : 0;
+  const activeTestcaseItem = testcaseItems[safeTestcaseIdx];
+
   const rightPanel = (
-    <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm flex flex-col h-[700px] overflow-hidden">
-      {/* Editor Header Bar */}
-      <div className="px-4 py-2.5 bg-slate-100/90 dark:bg-slate-900/90 border-b border-slate-300 dark:border-slate-800 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-          <Code2 size={16} className="text-blue-600 dark:text-blue-400" />
-          <span>Solution</span>
+    <div className="flex flex-col gap-2.5 h-[740px] overflow-hidden">
+      {/* Top Card: Code Editor */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm flex flex-col flex-1 min-h-[240px] overflow-hidden">
+        {/* Editor Header Bar */}
+        <div className="px-4 py-2 bg-slate-100/90 dark:bg-slate-900/90 border-b border-slate-300 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <Code2 size={16} className="text-emerald-600 dark:text-emerald-400" />
+            <span>Code</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={runTestCases}
+              disabled={isLoading}
+              variant="success"
+              size="sm"
+              className="h-8 px-3.5 text-xs flex items-center gap-1.5 font-semibold cursor-pointer shadow-xs text-white"
+            >
+              {isLoading ? (
+                <>
+                  <Zap size={13} className="animate-spin" />
+                  <span>Running...</span>
+                </>
+              ) : (
+                <>
+                  <Play size={13} fill="currentColor" />
+                  <span>Run Tests</span>
+                </>
+              )}
+            </Button>
+
+            <Button
+              onClick={() => openDebugger(null)}
+              variant="debug"
+              size="sm"
+              className="h-8 px-3 text-xs flex items-center gap-1.5 font-semibold cursor-pointer shadow-xs text-white"
+            >
+              <Bug size={13} />
+              <span>Debug</span>
+            </Button>
+
+            <LanguageSwitcher 
+              supportedLanguages={availableLanguages}
+              className="w-40"
+            />
+            <button
+              onClick={() => setIsSettingsOpen(true)}
+              title="Editor Settings"
+              className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-xs cursor-pointer"
+            >
+              <Settings size={14} />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={runTestCases}
-            disabled={isLoading}
-            variant="success"
-            size="sm"
-            className="h-9 px-3.5 text-xs flex items-center gap-1.5 font-semibold cursor-pointer shadow-xs text-white"
-          >
-            {isLoading ? (
-              <>
-                <Zap size={13} className="animate-spin" />
-                <span>Running...</span>
-              </>
-            ) : (
-              <>
-                <Play size={13} fill="currentColor" />
-                <span>Run Tests</span>
-              </>
-            )}
-          </Button>
-
-          <Button
-            onClick={() => openDebugger(null)}
-            variant="debug"
-            size="sm"
-            className="h-9 px-3.5 text-xs flex items-center gap-1.5 font-semibold cursor-pointer shadow-xs text-white"
-          >
-            <Bug size={13} />
-            <span>Debug</span>
-          </Button>
-
-          <LanguageSwitcher 
-            supportedLanguages={availableLanguages}
-            className="w-44"
+        {/* Monaco Editor Container */}
+        <div className="flex-1 overflow-hidden">
+          <Editor
+            height="100%"
+            language={getMonacoLanguage(selectedLanguage.id)}
+            value={code}
+            onChange={value => setCode(value || '')}
+            beforeMount={registerMonacoThemes}
+            theme={preferences.colorTheme || (resolvedTheme === 'dark' ? 'vs-dark' : 'vs')}
+            options={{
+              minimap: { enabled: false },
+              fontSize: preferences.fontSize,
+              wordWrap: preferences.wordWrap,
+              quickSuggestions: !preferences.disableAutocomplete,
+              suggestOnTriggerCharacters: !preferences.disableAutocomplete,
+              lineNumbers: 'on',
+              roundedSelection: false,
+              scrollBeyondLastLine: false,
+              automaticLayout: true,
+              bracketPairColorization: { enabled: false },
+              fontFamily: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
+            }}
           />
-          <button
-            onClick={() => setIsSettingsOpen(true)}
-            title="Editor Settings"
-            className="h-9 w-9 flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-xs cursor-pointer"
-          >
-            <Settings size={15} />
-          </button>
         </div>
       </div>
 
-      {/* Monaco Editor Container */}
-      <div className="flex-1 overflow-hidden">
-        <Editor
-          height="100%"
-          language={getMonacoLanguage(selectedLanguage.id)}
-          value={code}
-          onChange={value => setCode(value || '')}
-          beforeMount={registerMonacoThemes}
-          theme={preferences.colorTheme || (resolvedTheme === 'dark' ? 'vs-dark' : 'vs')}
-          options={{
-            minimap: { enabled: false },
-            fontSize: preferences.fontSize,
-            wordWrap: preferences.wordWrap,
-            quickSuggestions: !preferences.disableAutocomplete,
-            suggestOnTriggerCharacters: !preferences.disableAutocomplete,
-            lineNumbers: 'on',
-            roundedSelection: false,
-            scrollBeyondLastLine: false,
-            automaticLayout: true,
-            bracketPairColorization: { enabled: false },
-            fontFamily: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
-          }}
-        />
+      {/* Bottom Card: LeetCode-style Testcase & Test Result Panel */}
+      <div
+        className={`bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm flex flex-col overflow-hidden shrink-0 transition-all ${
+          isBottomDrawerOpen ? 'h-[300px]' : 'h-10'
+        }`}
+      >
+        {/* Drawer Tabs Header: Testcase | Test Result */}
+        <div className="h-10 px-3 bg-slate-100/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setBottomTab('testcase');
+                setIsBottomDrawerOpen(true);
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                bottomTab === 'testcase'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs border border-slate-200 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <CheckSquare size={13} className="text-emerald-600 dark:text-emerald-400" />
+              <span>Testcase</span>
+            </button>
+
+            <span className="text-slate-300 dark:text-slate-700">|</span>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBottomTab('result');
+                setIsBottomDrawerOpen(true);
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                bottomTab === 'result'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs border border-slate-200 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Terminal size={13} className="text-blue-600 dark:text-blue-400" />
+              <span>Test Result</span>
+              {submissionResult && (
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    submissionResult.overallStatus === 'Accepted' ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+              )}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsBottomDrawerOpen((prev) => !prev)}
+            className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
+            title={isBottomDrawerOpen ? 'Minimize panel' : 'Expand panel'}
+          >
+            {isBottomDrawerOpen ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+          </button>
+        </div>
+
+        {/* Drawer Body */}
+        {isBottomDrawerOpen && (
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+            {bottomTab === 'testcase' ? (
+              <div className="space-y-3">
+                {/* Case Pills Row: Case 1 | Case 2 | + */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {testcaseItems.map((item, idx) => {
+                    const isSelected = safeTestcaseIdx === idx;
+                    return (
+                      <div key={item.id} className="inline-flex items-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTestcaseIdx(idx)}
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            isSelected
+                              ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-600 shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          {item.isCustom && (
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setCustomCases((prev) => prev.filter((c) => c.id !== item.id));
+                                setSelectedTestcaseIdx(0);
+                              }}
+                              className="text-slate-400 hover:text-rose-500 ml-0.5"
+                              title="Remove custom test case"
+                            >
+                              <X size={11} />
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={handleAddCustomTestcase}
+                    className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Add custom test case"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+
+                {/* Selected Case Editable Input */}
+                {activeTestcaseItem ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 font-mono">
+                        input =
+                      </label>
+                      {!activeTestcaseItem.isCustom &&
+                        editedSampleInputs[activeTestcaseItem.id] !== undefined &&
+                        editedSampleInputs[activeTestcaseItem.id] !== activeTestcaseItem.defaultInput && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditedSampleInputs((prev) => {
+                                const next = { ...prev };
+                                delete next[activeTestcaseItem.id];
+                                return next;
+                              })
+                            }
+                            className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <RotateCcw size={11} /> Reset
+                          </button>
+                        )}
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      value={activeTestcaseItem.input}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (activeTestcaseItem.isCustom) {
+                          setCustomCases((prev) =>
+                            prev.map((c) => (c.id === activeTestcaseItem.id ? { ...c, input: val } : c))
+                          );
+                        } else {
+                          setEditedSampleInputs((prev) => ({
+                            ...prev,
+                            [activeTestcaseItem.id]: val,
+                          }));
+                        }
+                      }}
+                      placeholder="Enter input (stdin) for this test case..."
+                      className="w-full p-2.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-y"
+                    />
+
+                    {activeTestcaseItem.expectedOutput && (
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 font-mono mb-1">
+                          expected =
+                        </div>
+                        <pre className="p-2 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-20 overflow-y-auto">
+                          {activeTestcaseItem.expectedOutput}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Click <strong>+</strong> to add a custom test case input.
+                  </p>
+                )}
+              </div>
+            ) : submissionResult ? (
+              <div className="space-y-3">
+                {/* LeetCode Result Headline */}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`text-base font-bold ${
+                        submissionResult.overallStatus === 'Accepted'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                      }`}
+                    >
+                      {submissionResult.overallStatus}
+                    </span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {submissionResult.passedTests}/{submissionResult.totalTests} testcases passed •{' '}
+                      <strong className="text-slate-700 dark:text-slate-200">
+                        {submissionResult.totalScore}/{submissionResult.maxScore} pts
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Case Pills Row: ● Case 1 ✓ | ● Case 2 ✗ | 🔒 Case 3 | Custom 1 */}
+                <div className="flex items-center gap-1.5 flex-wrap pb-2 border-b border-slate-200 dark:border-slate-800">
+                  {testResults.map((res, idx) => {
+                    const tcHidden = question.testCases[idx]?.isHidden ?? idx >= 2;
+                    const isSelected = safeResultIdx === idx;
+                    return (
+                      <button
+                        key={res.testCaseId || idx}
+                        type="button"
+                        onClick={() => setSelectedResultCaseIdx(idx)}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-600 shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent'
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${res.passed ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                        {tcHidden && <Lock size={11} className="text-amber-500" />}
+                        <span>Case {idx + 1}</span>
+                        <span className={`text-[10px] font-bold ${res.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                          {res.passed ? '✓' : '✗'}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  {customRunResults.map((cr, cIdx) => {
+                    const tabIdx = testResults.length + cIdx;
+                    const isSelected = safeResultIdx === tabIdx;
+                    return (
+                      <button
+                        key={cr.id}
+                        type="button"
+                        onClick={() => setSelectedResultCaseIdx(tabIdx)}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border border-blue-300 dark:border-blue-700'
+                            : 'text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 border border-transparent'
+                        }`}
+                      >
+                        <span>{cr.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Result Detail View */}
+                {isCustomResultSelected && activeCustomResult ? (
+                  <div className="space-y-2.5 text-xs font-mono">
+                    <div>
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Input</div>
+                      <pre className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                        {activeCustomResult.input || '(empty)'}
+                      </pre>
+                    </div>
+                    {activeCustomResult.error && (
+                      <div>
+                        <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mb-1">Error</div>
+                        <pre className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-900/70 text-rose-700 dark:text-rose-300 whitespace-pre-wrap">
+                          {activeCustomResult.error}
+                        </pre>
+                      </div>
+                    )}
+                    <div>
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Output</div>
+                      <pre className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 whitespace-pre-wrap">
+                        {activeCustomResult.actualOutput || '(empty)'}
+                      </pre>
+                    </div>
+                  </div>
+                ) : activeOfficialResult ? (
+                  activeIsHidden ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3">
+                        <span>
+                          {activeOfficialResult.passed
+                            ? 'Passed hidden boundary & edge-case evaluation.'
+                            : activeOfficialResult.error
+                            ? 'Execution error occurred on this hidden test case.'
+                            : 'Wrong Answer on hidden edge case (use + in Testcase to test edge cases).'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openDebugger(-1)}
+                          className="text-amber-600 dark:text-amber-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                        >
+                          <Bug size={12} /> Debug Case
+                        </button>
+                      </div>
+                      {!activeOfficialResult.passed && activeOfficialResult.error && (
+                        <pre className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-900/70 text-xs font-mono text-rose-700 dark:text-rose-300 whitespace-pre-wrap">
+                          {activeOfficialResult.error}
+                        </pre>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 text-xs font-mono">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Input</span>
+                          <span className="text-[11px] font-sans text-slate-400">
+                            {activeOfficialResult.points}/{activeOfficialResult.maxPoints} pts
+                            {activeOfficialResult.executionTime ? ` • ${activeOfficialResult.executionTime.toFixed(3)}s` : ''}
+                          </span>
+                        </div>
+                        <pre className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                          {activeMatchedTc?.input || '(empty)'}
+                        </pre>
+                      </div>
+
+                      {!activeOfficialResult.passed && activeOfficialResult.error && (
+                        <div>
+                          <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mb-1">Runtime / Compiler Error</div>
+                          <pre className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-900/70 text-rose-700 dark:text-rose-300 whitespace-pre-wrap">
+                            {activeOfficialResult.error}
+                          </pre>
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Output</div>
+                        <pre
+                          className={`p-2.5 rounded-lg border whitespace-pre-wrap ${
+                            activeOfficialResult.passed
+                              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                          }`}
+                        >
+                          {activeOfficialResult.actualOutput ||
+                            (activeOfficialResult.error ? '(no output — see error above)' : '(empty)')}
+                        </pre>
+                      </div>
+
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Expected</div>
+                        <pre className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 whitespace-pre-wrap">
+                          {activeOfficialResult.expectedOutput}
+                        </pre>
+                      </div>
+                    </div>
+                  )
+                ) : null}
+
+                {dsImages.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Generated Charts ({dsImages.length})
+                    </div>
+                    {dsImages.map((imgSrc, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-white rounded-lg border border-slate-200 dark:border-slate-700 p-2 flex justify-center"
+                      >
+                        <img
+                          src={imgSrc}
+                          alt={`Generated Chart ${idx + 1}`}
+                          className="max-w-full max-h-64 object-contain rounded"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 py-8">
+                <p className="text-xs font-medium">You must run your code first</p>
+                <p className="text-[11px] mt-0.5">Click &quot;Run Tests&quot; above to see Test Result here.</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
