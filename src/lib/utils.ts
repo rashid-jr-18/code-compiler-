@@ -46,3 +46,38 @@ export function isDataScienceQuestion(
     hay.includes('analytics')
   );
 }
+
+/**
+ * Resolves the effective due date for an assessment, honoring per-learner due-date extensions.
+ * Never shortens an assessment below its global due date.
+ */
+export function getEffectiveDueDateInfo(
+  assignmentDueDate: Date | string,
+  extendedDueDate?: Date | string | null,
+  nowMs: number = Date.now()
+): {
+  effectiveDueDate: Date;
+  isExtended: boolean;
+  isPastDue: boolean;
+} {
+  const baseDate = new Date(assignmentDueDate);
+  const extDate = extendedDueDate ? new Date(extendedDueDate) : null;
+  const hasValidExt = Boolean(extDate && !Number.isNaN(extDate.getTime()));
+
+  const baseMs = baseDate.getTime();
+  const extMs = extDate ? extDate.getTime() : NaN;
+  const useExtended =
+    hasValidExt &&
+    !Number.isNaN(extMs) &&
+    (Number.isNaN(baseMs) || extMs > baseMs);
+
+  const effectiveDueDate = useExtended && extDate ? extDate : baseDate;
+  const effMs = effectiveDueDate.getTime();
+  const isPastDue = !Number.isNaN(effMs) && nowMs > effMs;
+
+  return {
+    effectiveDueDate,
+    isExtended: Boolean(useExtended),
+    isPastDue
+  };
+}

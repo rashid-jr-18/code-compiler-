@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { noStoreJson } from '@/lib/no-store';
+import type { AssignmentLearner } from '@/types';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -49,13 +50,14 @@ export async function GET(
       title: assignment.title,
       maxPoints: assignment.maxPoints,
       courseId: assignment.courseId,
+      dueDate: assignment.dueDate,
       lineItemUrl: assignment.lineItemUrl
     },
     results
   });
 }
 
-// Action to toggle reviewed status, review all, or reset attempt
+// Action to toggle reviewed status, review all, reset attempt, or extend due date for specific learners
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -79,6 +81,80 @@ export async function POST(
       return NextResponse.json({
         success: true,
         message: 'Student attempt has been successfully reset. The learner can now retake the assessment.'
+      });
+    }
+
+    // 1b. Extend (or clear) Due Date for one or multiple specific learners
+    if (action === 'EXTEND_DUE_DATE') {
+      const assignment = db.getAssignmentById(assignmentId);
+      if (!assignment) {
+        return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
+      }
+
+      const targetAlIds: string[] = Array.isArray(body.assignmentLearnerIds)
+        ? body.assignmentLearnerIds.filter((x: unknown): x is string => typeof x === 'string' && x.length > 0)
+        : (assignmentLearnerId ? [assignmentLearnerId] : []);
+
+      const targetLearnerIds: string[] = Array.isArray(body.learnerIds)
+        ? body.learnerIds.filter((x: unknown): x is string => typeof x === 'string' && x.length > 0)
+        : (learnerId ? [learnerId] : []);
+
+      if (targetAlIds.length === 0 && targetLearnerIds.length === 0) {
+        return NextResponse.json({ error: 'Select at least one learner to update due date' }, { status: 400 });
+      }
+
+      const clearExtension = Boolean(body.clearExtension);
+      let normalizedExtendedIso: string | undefined;
+
+      if (!clearExtension) {
+        if (!body.extendedDueDate) {
+          return NextResponse.json({ error: 'extendedDueDate is required' }, { status: 400 });
+        }
+        const parsed = new Date(body.extendedDueDate);
+        if (Number.isNaN(parsed.getTime())) {
+          return NextResponse.json({ error: 'Invalid extendedDueDate format' }, { status: 400 });
+        }
+        const globalDueMs = new Date(assignment.dueDate).getTime();
+        if (!Number.isNaN(globalDueMs) && parsed.getTime() <= globalDueMs) {
+          return NextResponse.json(
+            { error: 'Extended due date must be later than the assessment global due date' },
+            { status: 400 }
+          );
+        }
+        normalizedExtendedIso = parsed.toISOString();
+      }
+
+      const resolvedIds = new Set<string>(targetAlIds);
+      for (const lid of targetLearnerIds) {
+        const rec = db.ensureAssignmentLearner(assignmentId, lid);
+        resolvedIds.add(rec.id);
+      }
+
+      const updatedRecords: AssignmentLearner[] = [];
+      for (const alId of resolvedIds) {
+        const existing = db.assignmentLearners.get(alId);
+        if (!existing || existing.assignmentId !== assignmentId) continue;
+
+        const updated = db.updateAssignmentLearner(alId, {
+          extendedDueDate: clearExtension ? undefined : normalizedExtendedIso,
+          dueDateExtendedBy: clearExtension ? undefined : auth.user.id,
+          dueDateExtendedAt: clearExtension ? undefined : new Date().toISOString()
+        });
+        if (updated) updatedRecords.push(updated);
+      }
+
+      if (updatedRecords.length === 0) {
+        return NextResponse.json({ error: 'No matching learner records found for this assessment' }, { status: 404 });
+      }
+
+      return NextResponse.json({
+        success: true,
+        count: updatedRecords.length,
+        extendedDueDate: normalizedExtendedIso ?? null,
+        message: clearExtension
+          ? `Removed due date extension for ${updatedRecords.length} student(s).`
+          : `Extended due date for ${updatedRecords.length} student(s).`,
+        records: updatedRecords
       });
     }
 

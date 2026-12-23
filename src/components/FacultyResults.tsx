@@ -10,6 +10,7 @@ import {
   PROCTORING_LIFECYCLE_EVENTS,
   PROCTORING_SOFT_ATTENTION_EVENTS,
 } from '@/types';
+import { getEffectiveDueDateInfo } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { 
   CheckCircle2, 
@@ -30,9 +31,32 @@ import {
   ShieldAlert,
   AlertTriangle,
   Image as ImageIcon,
-  Folder
+  Folder,
+  CalendarClock,
+  Calendar,
+  Search,
+  X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+function toDateTimeLocalInput(dateValue: Date | string): string {
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getDefaultExtendedDateInput(globalDueDate: Date | string, existingExt?: string): string {
+  if (existingExt) {
+    const ext = new Date(existingExt);
+    if (!Number.isNaN(ext.getTime())) return toDateTimeLocalInput(ext);
+  }
+  const parsedGlobal = new Date(globalDueDate).getTime();
+  const baseMs = Math.max(Date.now(), Number.isNaN(parsedGlobal) ? 0 : parsedGlobal);
+  const target = new Date(baseMs + 2 * 24 * 60 * 60 * 1000);
+  target.setHours(23, 59, 0, 0);
+  return toDateTimeLocalInput(target);
+}
 
 interface FacultyResultsProps {
   assignment: Assignment;
@@ -54,7 +78,14 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
   const [selectedSnapshot, setSelectedSnapshot] = useState<string | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [lineItemUrl, setLineItemUrl] = useState<string | undefined>(assignment.lineItemUrl);
+  const [assignmentDueDate, setAssignmentDueDate] = useState<Date | string>(assignment.dueDate);
   const [isSyncingRoster, setIsSyncingRoster] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'NOT_SUBMITTED' | 'SUBMITTED' | 'EXTENDED'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [extendModalTargets, setExtendModalTargets] = useState<ResultItem[] | null>(null);
+  const [extendDateInput, setExtendDateInput] = useState('');
+  const [isUpdatingDueDate, setIsUpdatingDueDate] = useState(false);
 
   const handleSyncRoster = async () => {
     setIsSyncingRoster(true);
@@ -91,6 +122,9 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
       setResults(data.results || []);
       if (data.assignment?.lineItemUrl) {
         setLineItemUrl(data.assignment.lineItemUrl);
+      }
+      if (data.assignment?.dueDate) {
+        setAssignmentDueDate(data.assignment.dueDate);
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error fetching results');
@@ -268,6 +302,127 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
   const reviewedCount = results.filter(r => r.reviewed).length;
   const exportedCount = results.filter(r => r.exported).length;
 
+  const isItemSubmitted = (r: ResultItem) =>
+    r.status === 'SUBMITTED' || r.status === 'REVIEWED' || r.status === 'EXPORTED';
+
+  const notSubmittedResults = results.filter(r => !isItemSubmitted(r));
+  const submittedResults = results.filter(r => isItemSubmitted(r));
+  const extendedResults = results.filter(r =>
+    getEffectiveDueDateInfo(assignmentDueDate, r.extendedDueDate).isExtended
+  );
+
+  const filteredResults = results.filter(r => {
+    if (statusFilter === 'NOT_SUBMITTED' && isItemSubmitted(r)) return false;
+    if (statusFilter === 'SUBMITTED' && !isItemSubmitted(r)) return false;
+    if (
+      statusFilter === 'EXTENDED' &&
+      !getEffectiveDueDateInfo(assignmentDueDate, r.extendedDueDate).isExtended
+    ) {
+      return false;
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const name = (r.learner?.name || r.learnerId || '').toLowerCase();
+      const email = (r.learner?.email || '').toLowerCase();
+      if (!name.includes(q) && !email.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const filteredIds = filteredResults.map(r => r.id);
+  const allFilteredSelected =
+    filteredIds.length > 0 && filteredIds.every(id => selectedIds.includes(id));
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      setSelectedIds(prev => prev.filter(id => !filteredIds.includes(id)));
+    } else {
+      setSelectedIds(prev => Array.from(new Set([...prev, ...filteredIds])));
+    }
+  };
+
+  const openExtendModal = (targets: ResultItem[]) => {
+    if (targets.length === 0) return;
+    const singleExisting = targets.length === 1 ? targets[0].extendedDueDate : undefined;
+    setExtendModalTargets(targets);
+    setExtendDateInput(getDefaultExtendedDateInput(assignmentDueDate, singleExisting));
+  };
+
+  const applyQuickExtendPreset = (days: number) => {
+    const parsedGlobal = new Date(assignmentDueDate).getTime();
+    const baseMs = Math.max(Date.now(), Number.isNaN(parsedGlobal) ? 0 : parsedGlobal);
+    const target = new Date(baseMs + days * 24 * 60 * 60 * 1000);
+    target.setHours(23, 59, 0, 0);
+    setExtendDateInput(toDateTimeLocalInput(target));
+  };
+
+  const handleSaveExtendedDueDate = async (clearExtension: boolean = false) => {
+    if (!extendModalTargets || extendModalTargets.length === 0) return;
+
+    let isoDate: string | undefined;
+    if (!clearExtension) {
+      if (!extendDateInput) {
+        toast.error('Please pick a due date & time');
+        return;
+      }
+      const chosen = new Date(extendDateInput);
+      if (Number.isNaN(chosen.getTime())) {
+        toast.error('Invalid date/time selected');
+        return;
+      }
+      const globalMs = new Date(assignmentDueDate).getTime();
+      if (!Number.isNaN(globalMs) && chosen.getTime() <= globalMs) {
+        toast.error('Extended due date must be later than the assessment global due date');
+        return;
+      }
+      isoDate = chosen.toISOString();
+    }
+
+    setIsUpdatingDueDate(true);
+    const toastId = toast.loading(
+      clearExtension
+        ? `Removing due date extension for ${extendModalTargets.length} student(s)...`
+        : `Extending due date for ${extendModalTargets.length} student(s)...`
+    );
+
+    try {
+      const res = await fetch(`/compiler/api/assignments/${assignment.id}/results`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-role': 'FACULTY'
+        },
+        body: JSON.stringify({
+          action: 'EXTEND_DUE_DATE',
+          assignmentLearnerIds: extendModalTargets.map(t => t.id),
+          extendedDueDate: isoDate,
+          clearExtension
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update student due date');
+      }
+
+      toast.success(data.message || 'Due date updated!', { id: toastId });
+      setExtendModalTargets(null);
+      setSelectedIds([]);
+      fetchResults();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update due date', { id: toastId });
+    } finally {
+      setIsUpdatingDueDate(false);
+    }
+  };
+
+  const globalDueDateObj = new Date(assignmentDueDate);
+  const isGlobalPastDue = !Number.isNaN(globalDueDateObj.getTime()) && Date.now() > globalDueDateObj.getTime();
+
   return (
     <div className={`space-y-4 sm:space-y-6 ${isDirectLaunch ? 'w-full' : 'w-full max-w-7xl mx-auto'}`}>
       {/* Header */}
@@ -288,6 +443,17 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
             <p className="text-sm text-slate-600 dark:text-slate-400">
               Assessment Results & Gradebook Approval (Max: {assignment.maxPoints} pts)
             </p>
+            <span
+              className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                isGlobalPastDue
+                  ? 'text-rose-700 bg-rose-50 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800'
+                  : 'text-slate-700 bg-slate-100 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+              }`}
+            >
+              <Calendar size={11} />
+              Due: {!Number.isNaN(globalDueDateObj.getTime()) ? globalDueDateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}
+              {isGlobalPastDue && ' (Past Due)'}
+            </span>
             {lineItemUrl ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full" title={lineItemUrl}>
                 <CheckCircle2 size={11} /> Brightspace Gradebook Linked
@@ -378,38 +544,164 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
       </div>
 
 
+      {/* Filter, Search & Per-Student Due Date Extension Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { key: 'ALL', label: 'All Students', count: results.length },
+              { key: 'NOT_SUBMITTED', label: 'Not Submitted', count: notSubmittedResults.length },
+              { key: 'SUBMITTED', label: 'Submitted', count: submittedResults.length },
+              { key: 'EXTENDED', label: 'Extended Due', count: extendedResults.length },
+            ] as const
+          ).map(tab => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStatusFilter(tab.key)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                statusFilter === tab.key
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-600 shadow-2xs'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700'
+              }`}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search student name or email..."
+              className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+
+          {notSubmittedResults.length > 0 && selectedIds.length === 0 && (
+            <Button
+              type="button"
+              onClick={() => {
+                setStatusFilter('NOT_SUBMITTED');
+                setSelectedIds(notSubmittedResults.map(r => r.id));
+              }}
+              variant="outline"
+              size="sm"
+              className="border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs gap-1.5 font-semibold"
+              title="Quickly select all students who have not submitted yet"
+            >
+              <CalendarClock size={13} />
+              Select Not Submitted ({notSubmittedResults.length})
+            </Button>
+          )}
+
+          {selectedIds.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                onClick={() => openExtendModal(results.filter(r => selectedIds.includes(r.id)))}
+                size="sm"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5 font-semibold shadow-sm"
+              >
+                <CalendarClock size={13} />
+                Extend Due Date ({selectedIds.length})
+              </Button>
+              <Button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                variant="outline"
+                size="sm"
+                className="text-xs border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+              >
+                Clear
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Results Table */}
       <div className="bg-white dark:bg-slate-900 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/80 text-xs uppercase font-semibold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="px-5 py-3.5">Learner</th>
-                <th className="px-5 py-3.5">Status</th>
-                <th className="px-5 py-3.5 text-center">Score</th>
-                <th className="px-5 py-3.5 text-center">Faculty Review</th>
-                <th className="px-5 py-3.5 text-center">Gradebook Status</th>
+                <th className="pl-4 pr-2 py-3.5 w-10">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredSelected}
+                    onChange={toggleSelectAllFiltered}
+                    aria-label="Select all visible learners"
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                  />
+                </th>
+                <th className="px-4 py-3.5">Learner</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-4 py-3.5 text-center">Score</th>
+                <th className="px-4 py-3.5 text-center">Faculty Review</th>
+                <th className="px-4 py-3.5 text-center">Gradebook Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {results.map(item => {
-                const isSubmitted = item.status === 'SUBMITTED' || item.status === 'REVIEWED' || item.status === 'EXPORTED';
+              {filteredResults.map(item => {
+                const isSubmitted = isItemSubmitted(item);
+                const { effectiveDueDate, isExtended, isPastDue } = getEffectiveDueDateInfo(
+                  assignmentDueDate,
+                  item.extendedDueDate
+                );
+                const isSelected = selectedIds.includes(item.id);
 
                 return (
-                  <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <tr key={item.id} className={`transition-colors ${isSelected ? 'bg-indigo-50/50 dark:bg-indigo-950/20' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'}`}>
+                    {/* Selection Checkbox */}
+                    <td className="pl-4 pr-2 py-4">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelectRow(item.id)}
+                        aria-label={`Select ${item.learner?.name || item.learnerId}`}
+                        className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      />
+                    </td>
+
                     {/* Learner Info */}
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-4">
                       <div className="font-semibold text-slate-900 dark:text-white">
                         {item.learner?.name || item.learnerId}
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">
                         {item.learner?.email}
                       </div>
+                      {isExtended && (
+                        <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800">
+                          <CalendarClock size={11} />
+                          Extended until {effectiveDueDate.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      )}
+                      {!isSubmitted && !isExtended && isPastDue && (
+                        <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800">
+                          Past Due
+                        </div>
+                      )}
                     </td>
 
                     {/* Status */}
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-4">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
                         isSubmitted
                           ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
@@ -420,7 +712,7 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
                     </td>
 
                     {/* Score */}
-                    <td className="px-5 py-4 text-center">
+                    <td className="px-4 py-4 text-center">
                       <div className="font-extrabold text-base text-gray-900 dark:text-white">
                         {item.score} <span className="text-xs text-gray-400 font-normal">/ {assignment.maxPoints}</span>
                       </div>
@@ -465,6 +757,20 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
                     {/* Actions */}
                     <td className="px-5 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        <Button
+                          onClick={() => openExtendModal([item])}
+                          variant="outline"
+                          size="sm"
+                          className={`text-xs gap-1 font-medium ${
+                            isExtended
+                              ? 'border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+                              : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          }`}
+                          title="Extend assessment due date only for this student"
+                        >
+                          <CalendarClock size={12} /> {isExtended ? 'Edit Due' : 'Extend Due'}
+                        </Button>
+
                         {item.status !== 'ASSIGNED' && (
                           <Button
                             onClick={() => handleResetAttempt(item)}
@@ -511,10 +817,12 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
                 );
               })}
 
-              {results.length === 0 && !isLoading && (
+              {filteredResults.length === 0 && !isLoading && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
-                    No learners assigned to this assessment.
+                  <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
+                    {results.length === 0
+                      ? 'No learners assigned to this assessment.'
+                      : 'No learners match the current filter.'}
                   </td>
                 </tr>
               )}
@@ -879,6 +1187,147 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
                 >
                   Close
                 </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Extend Student Due Date Modal */}
+      <AnimatePresence>
+        {extendModalTargets && extendModalTargets.length > 0 && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden"
+            >
+              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900">
+                <div className="flex items-center gap-2">
+                  <span className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+                    <CalendarClock size={18} />
+                  </span>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      Extend Student Due Date
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Only affects {extendModalTargets.length === 1 ? (extendModalTargets[0].learner?.name || 'selected student') : `${extendModalTargets.length} selected students`}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExtendModalTargets(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>Global Assessment Due Date:</span>
+                    <strong className="text-slate-900 dark:text-white">
+                      {!Number.isNaN(globalDueDateObj.getTime()) ? globalDueDateObj.toLocaleString() : 'N/A'}
+                    </strong>
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {extendModalTargets.slice(0, 6).map(t => (
+                      <span
+                        key={t.id}
+                        className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        {t.learner?.name || t.learnerId}
+                      </span>
+                    ))}
+                    {extendModalTargets.length > 6 && (
+                      <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/40 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                        +{extendModalTargets.length - 6} more
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
+                    Quick Extension Presets
+                  </label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[
+                      { label: '+1 Day', days: 1 },
+                      { label: '+2 Days', days: 2 },
+                      { label: '+3 Days', days: 3 },
+                      { label: '+1 Week', days: 7 }
+                    ].map(preset => (
+                      <button
+                        key={preset.days}
+                        type="button"
+                        onClick={() => applyQuickExtendPreset(preset.days)}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800 cursor-pointer transition-colors"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
+                    Extended Due Date & Time (Local Time)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={extendDateInput}
+                    onChange={e => setExtendDateInput(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Other students keep the global due date. Only selected learners can submit until this extended deadline.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex flex-wrap items-center justify-between gap-2">
+                {extendModalTargets.some(t => Boolean(t.extendedDueDate)) ? (
+                  <Button
+                    type="button"
+                    onClick={() => handleSaveExtendedDueDate(true)}
+                    disabled={isUpdatingDueDate}
+                    variant="outline"
+                    size="sm"
+                    className="text-xs border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
+                  >
+                    Reset to Global Due
+                  </Button>
+                ) : (
+                  <div />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    onClick={() => setExtendModalTargets(null)}
+                    disabled={isUpdatingDueDate}
+                    variant="outline"
+                    size="sm"
+                    className="text-xs"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => handleSaveExtendedDueDate(false)}
+                    disabled={isUpdatingDueDate}
+                    size="sm"
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold gap-1.5"
+                  >
+                    <CalendarClock size={13} />
+                    {isUpdatingDueDate ? 'Saving...' : 'Apply Extension'}
+                  </Button>
+                </div>
               </div>
             </motion.div>
           </div>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
 import { gradeSubmission, computeAggregatedAssignmentScore } from '@/lib/grading';
+import { getEffectiveDueDateInfo } from '@/lib/utils';
 
 interface BatchSubmissionItem {
   questionId: string;
@@ -29,12 +30,11 @@ export async function POST(
     }
 
     // Ensure learner is tracked on this assignment
-    db.ensureAssignmentLearner(assignmentId, user.id);
+    const learnerRecord = db.ensureAssignmentLearner(assignmentId, user.id);
 
-    // Check assignment due date
-    const now = new Date();
-    const dueDate = new Date(assignment.dueDate);
-    if (now > dueDate) {
+    // Check assignment due date (honoring per-learner extended due date if granted)
+    const { isPastDue } = getEffectiveDueDateInfo(assignment.dueDate, learnerRecord.extendedDueDate);
+    if (isPastDue) {
       return NextResponse.json({ error: 'Assessment is closed: Due date has passed' }, { status: 400 });
     }
 

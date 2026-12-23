@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Assignment, Course } from '@/types';
+import { getEffectiveDueDateInfo } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { FileCode, Calendar, Clock, CheckCircle, ArrowRight, BookOpen, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -91,18 +92,21 @@ export default function LearnerAssignments({
           {assignments.map(asg => {
             const learnerRecord = asg.learners?.[0];
             const isSubmitted = learnerRecord?.status === 'SUBMITTED' || learnerRecord?.status === 'REVIEWED' || learnerRecord?.status === 'EXPORTED';
-            const dueDateObj = new Date(asg.dueDate);
-            const isPastDue = new Date() > dueDateObj;
+            const { effectiveDueDate: dueDateObj, isExtended, isPastDue } = getEffectiveDueDateInfo(
+              asg.dueDate,
+              learnerRecord?.extendedDueDate
+            );
+            const isLockedPastDue = !isSubmitted && isPastDue;
 
             return (
               <motion.div
                 key={asg.id}
-                whileHover={{ y: -2 }}
+                whileHover={!isLockedPastDue ? { y: -2 } : {}}
                 className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm transition-all"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-2 flex-1">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                         {asg.title}
                       </h3>
@@ -110,9 +114,13 @@ export default function LearnerAssignments({
                         <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
                           <CheckCircle size={12} /> Submitted ({learnerRecord?.score}/{asg.maxPoints} pts)
                         </span>
+                      ) : isPastDue ? (
+                        <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 flex items-center gap-1">
+                          <AlertCircle size={12} /> Past Due
+                        </span>
                       ) : (
                         <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                          Assigned
+                          {isExtended ? 'Extended' : 'Assigned'}
                         </span>
                       )}
                     </div>
@@ -121,15 +129,16 @@ export default function LearnerAssignments({
                       {asg.instructions}
                     </p>
 
-                    <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 pt-1">
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400 pt-1">
                       <div className="flex items-center gap-1">
                         <BookOpen size={13} className="text-slate-400" />
                         <span>{asg.questions?.length || 1} Problem(s)</span>
                       </div>
                       <div className="flex items-center gap-1">
                         <Calendar size={13} className="text-slate-400" />
-                        <span className={isPastDue ? 'text-rose-500 font-semibold' : ''}>
+                        <span className={isPastDue ? 'text-rose-500 font-semibold' : isExtended ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : ''}>
                           Due: {dueDateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {isExtended && ` (${dueDateObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })})`}
                         </span>
                       </div>
                       <div>
@@ -141,10 +150,11 @@ export default function LearnerAssignments({
                   <div>
                     <Button
                       onClick={() => onSelectAssignment(asg)}
-                      className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm font-medium flex items-center gap-2"
+                      disabled={isLockedPastDue}
+                      className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 text-white rounded-lg shadow-sm font-medium flex items-center gap-2"
                     >
-                      <span>{isSubmitted ? 'Review / Resubmit' : 'Solve Assessment'}</span>
-                      <ArrowRight size={15} />
+                      <span>{isSubmitted ? 'Review / Resubmit' : isLockedPastDue ? 'Closed (Past Due)' : 'Solve Assessment'}</span>
+                      {!isLockedPastDue && <ArrowRight size={15} />}
                     </Button>
                   </div>
                 </div>

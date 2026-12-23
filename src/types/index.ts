@@ -423,6 +423,9 @@ export interface AssignmentLearner {
   exportedBy?: string;
   passbackStatus?: PassbackStatus;
   passbackError?: string;
+  extendedDueDate?: string;
+  dueDateExtendedBy?: string;
+  dueDateExtendedAt?: string;
   learner?: User;
   createdAt?: Date | string;
   updatedAt?: Date | string;

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { AssessmentContainer, Assignment, Course } from '@/types';
+import { getEffectiveDueDateInfo } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { 
   Layers, 
@@ -156,16 +157,20 @@ export default function LearnerContainerView({
             {childAssessments.map(asg => {
               const myRecord = asg.learners?.[0];
               const isSubmitted = myRecord?.status === 'SUBMITTED' || myRecord?.status === 'REVIEWED' || myRecord?.status === 'EXPORTED';
-              const dueDateObj = new Date(asg.dueDate);
-              const isPastDue = new Date() > dueDateObj;
+              const { effectiveDueDate: dueDateObj, isExtended, isPastDue } = getEffectiveDueDateInfo(
+                asg.dueDate,
+                myRecord?.extendedDueDate
+              );
+              const isLockedPastDue = !isSubmitted && isPastDue;
+              const showTime = isExtended && (dueDateObj.getHours() !== 0 || dueDateObj.getMinutes() !== 0);
 
               return (
                 <motion.div
                   key={asg.id}
-                  whileHover={!isSubmitted ? { y: -1 } : {}}
-                  onClick={() => !isSubmitted && onSelectAssessment(asg)}
+                  whileHover={!isSubmitted && !isLockedPastDue ? { y: -1 } : {}}
+                  onClick={() => !isSubmitted && !isLockedPastDue && onSelectAssessment(asg)}
                   className={`bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-xs transition-all flex flex-col gap-3 ${
-                    isSubmitted ? 'opacity-85 cursor-default' : 'hover:border-blue-500/60 dark:hover:border-slate-700 hover:shadow-md cursor-pointer'
+                    isSubmitted || isLockedPastDue ? 'opacity-85 cursor-default' : 'hover:border-blue-500/60 dark:hover:border-slate-700 hover:shadow-md cursor-pointer'
                   }`}
                 >
                   <div className="flex items-start gap-3 min-w-0">
@@ -180,6 +185,10 @@ export default function LearnerContainerView({
                         <span className="inline-flex items-center gap-1 font-medium whitespace-nowrap">
                           <Calendar size={12} className="text-slate-400 shrink-0" />
                           Due: {dueDateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                          {showTime && ` at ${dueDateObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`}
+                          {isExtended && !isPastDue && (
+                            <span className="text-indigo-600 dark:text-indigo-400 font-semibold ml-1">(Extended)</span>
+                          )}
                           {isPastDue && <span className="text-rose-500 font-bold ml-1">(Past Due)</span>}
                         </span>
                         <span className="text-slate-300 dark:text-slate-600">•</span>
@@ -222,7 +231,7 @@ export default function LearnerContainerView({
                       ) : (
                         <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 whitespace-nowrap">
                           <Clock size={13} />
-                          Assigned
+                          {isExtended ? 'Extended Window' : 'Assigned'}
                         </span>
                       )}
                     </div>
@@ -231,6 +240,11 @@ export default function LearnerContainerView({
                       <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
                         <CheckCircle size={13} />
                         Completed & Locked
+                      </span>
+                    ) : isLockedPastDue ? (
+                      <span className="text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800">
+                        <AlertCircle size={13} />
+                        Closed (Past Due)
                       </span>
                     ) : (
                       <Button
