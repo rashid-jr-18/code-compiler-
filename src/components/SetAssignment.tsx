@@ -5,8 +5,9 @@ import { motion } from 'framer-motion';
 import { Question, Course, CourseMember } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input, TextArea } from '@/components/ui/input';
-import { PlusCircle, Calendar, Clock, CheckSquare, Square, Users, BookOpen, Save, Award, Search, Filter, X, Shield, ShieldAlert, Camera, Monitor, AlertTriangle, Lock, ChevronDown } from 'lucide-react';
+import { PlusCircle, Calendar, Clock, CheckSquare, Square, Users, BookOpen, Save, Award, Search, Filter, X, Shield, ShieldAlert, Camera, Monitor, AlertTriangle, Lock, ChevronDown, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
+import BulkProblemImportModal from '@/components/BulkProblemImportModal';
 import { useQuestionStore } from '@/store/questionStore';
 import { useAdminStore } from '@/store/adminStore';
 import { isDataScienceQuestion } from '@/lib/utils';
@@ -41,9 +42,10 @@ export default function SetAssignment({
   });
   const [isTimed, setIsTimed] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState('60');
-  const { questions: storeQuestions } = useQuestionStore();
+  const { questions: storeQuestions, addQuestion } = useQuestionStore();
   const [availableQuestions, setAvailableQuestions] = useState<Question[]>(() => storeQuestions || []);
   const [selectedQuestions, setSelectedQuestions] = useState<Array<{ questionId: string; points: number; allowedLanguages?: number[] }>>([]);
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [enrolledLearners, setEnrolledLearners] = useState<CourseMember[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openLangPickerId, setOpenLangPickerId] = useState<string | null>(null);
@@ -202,6 +204,39 @@ export default function SetAssignment({
   };
 
   const totalPoints = selectedQuestions.reduce((sum, q) => sum + (Number(q.points) || 0), 0);
+
+  const handleBulkImportedForAssessment = (created: Question[]) => {
+    if (created.length === 0) return;
+
+    created.forEach((q) => addQuestion(q));
+
+    setAvailableQuestions((prev) => {
+      const map = new Map<string, Question>();
+      prev.forEach((q) => map.set(q.id, q));
+      created.forEach((q) => map.set(q.id, q));
+      return Array.from(map.values());
+    });
+
+    setSelectedQuestions((prev) => {
+      const existingIds = new Set(prev.map((p) => p.questionId));
+      const newlySelected = created
+        .filter((q) => !existingIds.has(q.id))
+        .map((q) => {
+          const tcSum = (q.testCases || []).reduce((sum, tc) => sum + (Number(tc.points) || 0), 0);
+          const defaultPts = tcSum > 0 && tcSum <= 200 ? tcSum : 50;
+          return {
+            questionId: q.id,
+            points: defaultPts,
+            allowedLanguages: q.supportedLanguages && q.supportedLanguages.length > 0 ? q.supportedLanguages : undefined,
+          };
+        });
+      return [...prev, ...newlySelected];
+    });
+
+    toast.success(
+      `Imported ${created.length} problem${created.length === 1 ? '' : 's'} to Library & added to Selected Problems!`
+    );
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -625,9 +660,17 @@ export default function SetAssignment({
             </div>
 
             {selectedQuestions.length === 0 ? (
-              <div className="p-5 rounded-xl border border-dashed border-slate-300 dark:border-slate-800 text-center space-y-1">
+              <div className="p-5 rounded-xl border border-dashed border-slate-300 dark:border-slate-800 text-center space-y-2">
                 <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">No problems selected yet</p>
-                <p className="text-[11px] text-slate-400">Click &quot;+ Add&quot; or check boxes in the library on the right.</p>
+                <p className="text-[11px] text-slate-400">Click &quot;+ Add&quot; in the library on the right, or upload a problems document.</p>
+                <button
+                  type="button"
+                  onClick={() => setIsBulkImportOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 cursor-pointer"
+                >
+                  <Upload size={13} />
+                  <span>Upload Problems Document</span>
+                </button>
               </div>
             ) : (
               <div className="space-y-2 max-h-96 overflow-y-auto pr-1 divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -797,20 +840,30 @@ export default function SetAssignment({
         {/* Right Column: Problem Library Browser */}
         <div className="lg:col-span-7 space-y-4">
           <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-sm space-y-3.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base lg:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <BookOpen size={17} className="text-blue-600 dark:text-blue-400" />
                   <span>Problem Library</span>
                 </h3>
                 <p className="text-xs lg:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                  Select questions from the course library to include in this assessment
+                  Select questions from the course library or upload a document to auto-add them
                 </p>
               </div>
 
-              <span className="text-xs lg:text-sm font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800 shrink-0">
-                {selectedQuestions.length} selected
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsBulkImportOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 cursor-pointer transition-colors"
+                >
+                  <Upload size={13} />
+                  <span>Upload Document</span>
+                </button>
+                <span className="text-xs lg:text-sm font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800 shrink-0">
+                  {selectedQuestions.length} selected
+                </span>
+              </div>
             </div>
 
             {/* Track Switcher: All | Programming | Data Science & ML */}
@@ -1019,6 +1072,13 @@ export default function SetAssignment({
           </div>
         </div>
       </form>
+
+      <BulkProblemImportModal
+        isOpen={isBulkImportOpen}
+        onClose={() => setIsBulkImportOpen(false)}
+        mode="assignment"
+        onImported={handleBulkImportedForAssessment}
+      />
     </motion.div>
   );
 }

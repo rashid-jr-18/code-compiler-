@@ -20,9 +20,11 @@ import {
   Plus,
   Check,
   Sparkles,
-  Globe
+  Globe,
+  Upload
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import BulkProblemImportModal from '@/components/BulkProblemImportModal';
 
 interface QuestionBrowserProps {
   onSelectQuestion: (question: Question) => void;
@@ -37,8 +39,9 @@ export default function QuestionBrowser({
   onImportProblem,
   isFacultyOrAdmin
 }: QuestionBrowserProps) {
-  const { questions, setQuestions, deleteQuestion, submissions } = useQuestionStore();
+  const { questions, setQuestions, addQuestion, deleteQuestion, submissions } = useQuestionStore();
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedDifficulty, setSelectedDifficulty] = useState('All');
@@ -140,15 +143,26 @@ export default function QuestionBrowser({
           <p className="text-slate-600 dark:text-slate-400 text-sm xl:text-base mt-0.5">Choose a coding challenge to solve or test</p>
         </div>
 
-        {isFacultyOrAdmin && onCreateProblem && (
-          <div className="flex items-center gap-2 self-start sm:self-center">
+        {isFacultyOrAdmin && (
+          <div className="flex items-center gap-2 self-start sm:self-center flex-wrap">
             <Button
-              onClick={onCreateProblem}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm gap-1.5 shadow-sm rounded-lg cursor-pointer"
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkImportOpen(true)}
+              className="border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium text-xs sm:text-sm gap-1.5 shadow-xs rounded-lg cursor-pointer"
             >
-              <Plus size={16} />
-              <span>Create Problem</span>
+              <Upload size={15} />
+              <span>Upload Document</span>
             </Button>
+            {onCreateProblem && (
+              <Button
+                onClick={onCreateProblem}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm gap-1.5 shadow-sm rounded-lg cursor-pointer"
+              >
+                <Plus size={16} />
+                <span>Create Problem</span>
+              </Button>
+            )}
           </div>
         )}
       </motion.div>
@@ -286,6 +300,18 @@ export default function QuestionBrowser({
           </div>
         )}
       </div>
+
+      <BulkProblemImportModal
+        isOpen={isBulkImportOpen}
+        onClose={() => setIsBulkImportOpen(false)}
+        mode="library"
+        onImported={(created) => {
+          created.forEach((q) => addQuestion(q));
+          toast.success(
+            `Imported ${created.length} problem${created.length === 1 ? '' : 's'} into Problem Library!`
+          );
+        }}
+      />
     </div>
   );
 }
