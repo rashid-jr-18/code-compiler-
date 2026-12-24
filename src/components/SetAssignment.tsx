@@ -212,6 +212,7 @@ export default function SetAssignment({
     requiredQuestionsCount >= 1 && requiredQuestionsCount < selectedQuestions.length
       ? requiredQuestionsCount
       : selectedQuestions.length;
+  const isBestKMode = effectiveRequiredCount < selectedQuestions.length;
   const parsedCustomMax = Number(customMaxPoints);
   const effectiveMaxPoints =
     customMaxPoints.trim() !== '' && Number.isFinite(parsedCustomMax) && parsedCustomMax > 0
@@ -799,17 +800,37 @@ export default function SetAssignment({
                             <ChevronDown size={12} className={`transition-transform ${isPickerOpen ? 'rotate-180' : ''}`} />
                           </button>
 
-                          <div className="flex items-center gap-1">
-                            <input
-                              type="number"
-                              min="1"
-                              max="200"
-                              value={item.points}
-                              onChange={e => updateQuestionPoints(item.questionId, Number(e.target.value) || 1)}
-                              className="w-12 h-7 px-1 text-center font-bold bg-slate-50 dark:bg-slate-800 border border-blue-400 rounded-lg text-xs"
-                            />
-                            <span className="text-[10px] text-slate-400">pts</span>
-                          </div>
+                          {isBestKMode ? (
+                            <span
+                              className="h-7 px-2.5 inline-flex items-center rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800 whitespace-nowrap"
+                              title={`Best ${effectiveRequiredCount} of ${selectedQuestions.length} mode: each counted problem contributes ${marksPerRequiredQuestion} marks toward ${effectiveMaxPoints} total marks`}
+                            >
+                              {marksPerRequiredQuestion} marks
+                            </span>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                min="1"
+                                max="200"
+                                value={item.points}
+                                onChange={e => updateQuestionPoints(item.questionId, Number(e.target.value) || 1)}
+                                className="w-12 h-7 px-1 text-center font-bold bg-slate-50 dark:bg-slate-800 border border-blue-400 rounded-lg text-xs"
+                                title="Question weight / points"
+                              />
+                              <span className="text-[10px] text-slate-400">pts</span>
+                              {customMaxPoints.trim() !== '' &&
+                                effectiveMaxPoints !== totalPoints &&
+                                totalPoints > 0 && (
+                                  <span
+                                    className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap"
+                                    title="Scaled contribution toward custom Assessment Total Marks"
+                                  >
+                                    (→ {Math.round((item.points / totalPoints) * effectiveMaxPoints * 10) / 10}m)
+                                  </span>
+                                )}
+                            </div>
+                          )}
                           <button
                             type="button"
                             onClick={() => toggleQuestionSelection(item.questionId)}
@@ -1207,17 +1228,23 @@ export default function SetAssignment({
                       {/* Right: Marks Editor if Selected */}
                       <div className="shrink-0" onClick={e => e.stopPropagation()}>
                         {isSelected ? (
-                          <div className="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-lg border border-blue-300 dark:border-blue-700">
-                            <input
-                              type="number"
-                              min="1"
-                              max="200"
-                              value={selectedItem.points}
-                              onChange={e => updateQuestionPoints(q.id, Number(e.target.value) || 1)}
-                              className="w-12 h-6 text-center font-bold text-xs bg-transparent text-slate-900 dark:text-white focus:outline-none"
-                            />
-                            <span className="text-[10px] text-slate-400 pr-1">pts</span>
-                          </div>
+                          isBestKMode ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                              Added • {marksPerRequiredQuestion}m
+                            </span>
+                          ) : (
+                            <div className="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-lg border border-blue-300 dark:border-blue-700">
+                              <input
+                                type="number"
+                                min="1"
+                                max="200"
+                                value={selectedItem.points}
+                                onChange={e => updateQuestionPoints(q.id, Number(e.target.value) || 1)}
+                                className="w-12 h-6 text-center font-bold text-xs bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                              />
+                              <span className="text-[10px] text-slate-400 pr-1">pts</span>
+                            </div>
+                          )
                         ) : (
                           <button
                             type="button"
