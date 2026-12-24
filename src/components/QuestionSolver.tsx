@@ -31,6 +31,7 @@ import {
   FileText
 } from 'lucide-react';
 import ResizableSplitPane from '@/components/ui/ResizableSplitPane';
+import ProblemDescriptionRenderer from '@/components/ProblemDescriptionRenderer';
 import { useEditorPreferences } from '@/hooks/useEditorPreferences';
 import EditorSettingsModal from '@/components/EditorSettingsModal';
 import DebugModal from '@/components/DebugModal';
@@ -563,11 +564,7 @@ int main() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
-        <div className="prose dark:prose-invert max-w-none">
-          <div className="whitespace-pre-wrap text-slate-700 dark:text-slate-300 leading-relaxed text-sm">
-            {question.description}
-          </div>
-        </div>
+        <ProblemDescriptionRenderer content={question.description} />
 
         {/* Display Sample Input/Output examples */}
         {(question.sampleInput || question.sampleOutput) && (

@@ -47,6 +47,7 @@ import WebPreview from '@/components/WebPreview';
 import DataScienceNotebook from '@/components/DataScienceNotebook';
 import SqlResultTable from '@/components/SqlResultTable';
 import ResizableSplitPane from '@/components/ui/ResizableSplitPane';
+import ProblemDescriptionRenderer from '@/components/ProblemDescriptionRenderer';
 import { useCameraProctoring } from '@/hooks/useCameraProctoring';
 import { useSessionRecording } from '@/hooks/useSessionRecording';
 import { useKioskMode } from '@/hooks/useKioskMode';
@@ -1139,8 +1140,8 @@ SELECT * FROM table_name;
           </div>
         </div>
 
-        <div className="prose dark:prose-invert text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed border-t border-slate-200 dark:border-slate-800 pt-3">
-          {question?.description}
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
+          <ProblemDescriptionRenderer content={question?.description || ''} />
         </div>
 
         {/* Display separate Sample Input/Output only if description does not already include example blocks */}

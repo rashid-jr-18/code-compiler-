@@ -20,6 +20,7 @@ import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
 import { Question } from '@/types';
 import { ParsedBulkProblem } from '@/lib/bulk-problem-parser';
+import ProblemDescriptionRenderer from '@/components/ProblemDescriptionRenderer';
 
 interface BulkProblemImportModalProps {
   isOpen: boolean;
@@ -632,9 +633,9 @@ export default function BulkProblemImportModal({
                         <div className="px-4 pb-3.5 pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
                           <div>
                             <div className="text-[10px] font-bold uppercase text-slate-500 mb-1">Description</div>
-                            <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-slate-50 dark:bg-slate-950 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 max-h-36 overflow-y-auto">
-                              {p.description}
-                            </p>
+                            <div className="bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-800 max-h-48 overflow-y-auto">
+                              <ProblemDescriptionRenderer content={p.description} />
+                            </div>
                           </div>
 
                           <div className="space-y-1.5">

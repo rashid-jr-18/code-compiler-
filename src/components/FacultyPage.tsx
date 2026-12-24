@@ -1,11 +1,17 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuestionStore } from '@/store/questionStore';
 import { Question, TestCase } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input, TextArea } from '@/components/ui/input';
+import ProblemDescriptionRenderer from '@/components/ProblemDescriptionRenderer';
+import {
+  hasRichHtmlTags,
+  htmlToMarkdownDescription,
+  PROBLEM_DESCRIPTION_SNIPPETS,
+} from '@/lib/description-format';
 import {
   PistonRuntime,
   POPULAR_LANGUAGE_IDS,
@@ -32,7 +38,11 @@ import {
   Sparkles, 
   Globe, 
   ExternalLink,
-  Search
+  Search,
+  Bold,
+  Italic,
+  Code,
+  List
 } from 'lucide-react';
 
 interface FacultyPageProps {
@@ -47,6 +57,8 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
   const [problemTrack, setProblemTrack] = useState<'programming' | 'data-science'>('programming');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [descMode, setDescMode] = useState<'write' | 'preview'>('write');
+  const descTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [category, setCategory] = useState('');
   const [difficulty, setDifficulty] = useState<'Easy' | 'Medium' | 'Hard'>('Easy');
   const [supportedLanguages, setSupportedLanguages] = useState<number[]>([71]); // Default to Python
@@ -714,13 +726,156 @@ export default function FacultyPage({ initialMode = 'create', onBack }: FacultyP
               </div>
             </div>
 
-            <TextArea 
-              label="Description" 
-              value={description} 
-              onChange={e => setDescription(e.target.value)} 
-              placeholder="Provide a detailed problem description with examples..." 
-              className="min-h-[120px]"
-            />
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                  Description (Supports Bold, Italics &amp; Code Pills)
+                </label>
+                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setDescMode('write')}
+                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      descMode === 'write'
+                        ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Write
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDescMode('preview')}
+                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      descMode === 'preview'
+                        ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Live Preview
+                  </button>
+                </div>
+              </div>
+
+              {descMode === 'write' ? (
+                <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+                  <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+                    {[
+                      {
+                        title: 'Bold (**text**)',
+                        icon: <Bold size={13} />,
+                        label: 'Bold',
+                        onClick: () => {
+                          const el = descTextareaRef.current;
+                          const s = el ? el.selectionStart : description.length;
+                          const e = el ? el.selectionEnd : description.length;
+                          const sel = description.slice(s, e) || 'bold text';
+                          setDescription(description.slice(0, s) + `**${sel}**` + description.slice(e));
+                        }
+                      },
+                      {
+                        title: 'Italic (*text*)',
+                        icon: <Italic size={13} />,
+                        label: 'Italic',
+                        onClick: () => {
+                          const el = descTextareaRef.current;
+                          const s = el ? el.selectionStart : description.length;
+                          const e = el ? el.selectionEnd : description.length;
+                          const sel = description.slice(s, e) || 'italic text';
+                          setDescription(description.slice(0, s) + `*${sel}*` + description.slice(e));
+                        }
+                      },
+                      {
+                        title: 'Code Pill (`variable`)',
+                        icon: <Code size={13} />,
+                        label: 'Code Pill',
+                        onClick: () => {
+                          const el = descTextareaRef.current;
+                          const s = el ? el.selectionStart : description.length;
+                          const e = el ? el.selectionEnd : description.length;
+                          const sel = description.slice(s, e) || 'nums';
+                          setDescription(description.slice(0, s) + `\`${sel}\`` + description.slice(e));
+                        }
+                      },
+                      {
+                        title: 'Bullet List',
+                        icon: <List size={13} />,
+                        label: 'List',
+                        onClick: () => {
+                          const prefix = description && !description.endsWith('\n') ? '\n' : '';
+                          setDescription(description + `${prefix}- \`constraint or point\``);
+                        }
+                      }
+                    ].map(btn => (
+                      <button
+                        key={btn.label}
+                        type="button"
+                        onClick={btn.onClick}
+                        title={btn.title}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                      >
+                        {btn.icon}
+                        <span>{btn.label}</span>
+                      </button>
+                    ))}
+                    <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+                    <button
+                      type="button"
+                      onClick={() => setDescription(prev => `${prev.trimEnd()}${prev.trim() ? '\n' : ''}${PROBLEM_DESCRIPTION_SNIPPETS.example}`)}
+                      className="px-2 py-1 rounded-md text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer transition-colors"
+                    >
+                      + Example
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDescription(prev => `${prev.trimEnd()}${prev.trim() ? '\n' : ''}${PROBLEM_DESCRIPTION_SNIPPETS.constraints}`)}
+                      className="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-colors"
+                    >
+                      + Constraints
+                    </button>
+                  </div>
+
+                  <textarea
+                    ref={descTextareaRef}
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                    onPaste={e => {
+                      const html = e.clipboardData?.getData('text/html') || '';
+                      if (html && hasRichHtmlTags(html)) {
+                        const converted = htmlToMarkdownDescription(html);
+                        if (converted) {
+                          e.preventDefault();
+                          const el = descTextareaRef.current;
+                          const s = el ? el.selectionStart : description.length;
+                          const end = el ? el.selectionEnd : description.length;
+                          const nextVal = description.slice(0, s) + converted + description.slice(end);
+                          setDescription(nextVal);
+                          toast.success('Rich formatting preserved (Bold, Italics & Code pills)!');
+                          requestAnimationFrame(() => {
+                            if (descTextareaRef.current) {
+                              const pos = s + converted.length;
+                              descTextareaRef.current.selectionStart = pos;
+                              descTextareaRef.current.selectionEnd = pos;
+                            }
+                          });
+                        }
+                      }
+                    }}
+                    placeholder={`You are given an array of integers \`nums\` and an integer \`target\`, return *indices of the two numbers*.\n\n### Example 1:\n**Input:** \`nums = [2,7,11,15], target = 9\`\n**Output:** \`[0,1]\`\n**Explanation:** The sum of \`nums[0]\` and \`nums[1]\` is \`2 + 7 = 9\`.`}
+                    rows={7}
+                    className="w-full px-3.5 py-2.5 text-sm bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none resize-y font-sans leading-relaxed"
+                  />
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 min-h-[190px] max-h-96 overflow-y-auto">
+                  <ProblemDescriptionRenderer content={description} />
+                </div>
+              )}
+
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Tip: Copy-paste directly from LeetCode, Word, or Docs to preserve <strong>Bold</strong>, <em>Italics</em> &amp; <code className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px]">code pills</code>, or switch to <strong>Live Preview</strong>.
+              </p>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <TextArea 
