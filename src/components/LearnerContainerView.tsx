@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { AssessmentContainer, Assignment, Course } from '@/types';
-import { getEffectiveDueDateInfo } from '@/lib/utils';
+import { getEffectiveDueDateInfo, getAttemptSummary } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { 
   Layers, 
@@ -14,7 +14,8 @@ import {
   ArrowRight, 
   BookOpen, 
   AlertCircle,
-  RotateCw
+  RotateCw,
+  RotateCcw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -161,16 +162,48 @@ export default function LearnerContainerView({
                 asg.dueDate,
                 myRecord?.extendedDueDate
               );
+              const attemptSummary = getAttemptSummary(asg, myRecord);
+              const canReattemptNow = isSubmitted && attemptSummary.canReattempt && !isPastDue;
               const isLockedPastDue = !isSubmitted && isPastDue;
+              const isHardLocked = (isSubmitted && !canReattemptNow) || isLockedPastDue;
               const showTime = isExtended && (dueDateObj.getHours() !== 0 || dueDateObj.getMinutes() !== 0);
+
+              const handleReattemptClick = async (e?: React.MouseEvent) => {
+                if (e) e.stopPropagation();
+                const toastId = toast.loading(`Starting attempt ${attemptSummary.attemptsUsed + 1} of ${attemptSummary.maxAttempts}...`);
+                try {
+                  const res = await fetch(`/compiler/api/assignments/${asg.id}/retake`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'x-user-id': learnerId,
+                      'x-user-role': 'LEARNER'
+                    }
+                  });
+                  const data = await res.json();
+                  if (!res.ok || !data.success) {
+                    throw new Error(data.error || 'Unable to start re-attempt');
+                  }
+                  toast.success(data.message || 'New attempt ready!', { id: toastId });
+                  const updatedAsg: Assignment = data.record ? { ...asg, learners: [data.record] } : asg;
+                  setChildAssessments(prev => prev.map(a => (a.id === asg.id ? updatedAsg : a)));
+                  onSelectAssessment(updatedAsg);
+                } catch (err: unknown) {
+                  toast.error(err instanceof Error ? err.message : 'Unable to start re-attempt', { id: toastId });
+                }
+              };
 
               return (
                 <motion.div
                   key={asg.id}
-                  whileHover={!isSubmitted && !isLockedPastDue ? { y: -1 } : {}}
+                  whileHover={!isHardLocked && !canReattemptNow ? { y: -1 } : {}}
                   onClick={() => !isSubmitted && !isLockedPastDue && onSelectAssessment(asg)}
                   className={`bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-300 dark:border-slate-800 shadow-xs transition-all flex flex-col gap-3 ${
-                    isSubmitted || isLockedPastDue ? 'opacity-85 cursor-default' : 'hover:border-blue-500/60 dark:hover:border-slate-700 hover:shadow-md cursor-pointer'
+                    isHardLocked
+                      ? 'opacity-85 cursor-default'
+                      : canReattemptNow
+                      ? 'border-indigo-200 dark:border-indigo-900/60'
+                      : 'hover:border-blue-500/60 dark:hover:border-slate-700 hover:shadow-md cursor-pointer'
                   }`}
                 >
                   <div className="flex items-start gap-3 min-w-0">
@@ -206,6 +239,15 @@ export default function LearnerContainerView({
                         )}
                         <span className="text-slate-300 dark:text-slate-600">•</span>
                         <span className="whitespace-nowrap">{asg.questions.length} Problem{asg.questions.length !== 1 ? 's' : ''}</span>
+                        {attemptSummary.maxAttempts > 1 && (
+                          <>
+                            <span className="text-slate-300 dark:text-slate-600">•</span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                              <RotateCcw size={11} />
+                              Attempts: {attemptSummary.attemptsUsed}/{attemptSummary.maxAttempts}
+                            </span>
+                          </>
+                        )}
                       </div>
                       {asg.instructions && (
                         <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1 mt-1.5">
@@ -217,7 +259,7 @@ export default function LearnerContainerView({
 
                   {/* Status & CTA Bar */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
-                    <div>
+                    <div className="flex flex-wrap items-center gap-2">
                       {isSubmitted ? (
                         <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1.5 whitespace-nowrap">
                           <CheckCircle size={13} />
@@ -231,15 +273,24 @@ export default function LearnerContainerView({
                       ) : (
                         <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 whitespace-nowrap">
                           <Clock size={13} />
-                          {isExtended ? 'Extended Window' : 'Assigned'}
+                          {isExtended ? 'Extended Window' : attemptSummary.attemptsUsed > 0 ? `Attempt ${attemptSummary.attemptsUsed + 1} In Progress` : 'Assigned'}
                         </span>
                       )}
                     </div>
 
-                    {isSubmitted ? (
+                    {canReattemptNow ? (
+                      <Button
+                        size="sm"
+                        onClick={handleReattemptClick}
+                        className="h-8 bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 gap-1.5 font-medium rounded-lg shadow-xs cursor-pointer"
+                      >
+                        <RotateCcw size={13} />
+                        <span>Re-attempt ({attemptSummary.attemptsRemaining} Left)</span>
+                      </Button>
+                    ) : isSubmitted ? (
                       <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
                         <CheckCircle size={13} />
-                        Completed & Locked
+                        Completed ({attemptSummary.attemptsUsed}/{attemptSummary.maxAttempts}) • Locked
                       </span>
                     ) : isLockedPastDue ? (
                       <span className="text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800">
@@ -255,7 +306,7 @@ export default function LearnerContainerView({
                         }}
                         className="h-8 bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 gap-1 font-medium rounded-lg shadow-xs"
                       >
-                        <span>Start Assessment</span>
+                        <span>{attemptSummary.attemptsUsed > 0 ? `Continue Attempt ${attemptSummary.attemptsUsed + 1}` : 'Start Assessment'}</span>
                         <ArrowRight size={13} />
                       </Button>
                     )}

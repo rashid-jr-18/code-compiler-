@@ -20,7 +20,8 @@ import {
   X,
   FileCode,
   Users,
-  Link as LinkIcon
+  Link as LinkIcon,
+  RotateCcw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -64,6 +65,8 @@ export default function ContainerManager({
   const [maxMarks, setMaxMarks] = useState('100');
   const [isTimed, setIsTimed] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState('60');
+  const [allowReattempts, setAllowReattempts] = useState(false);
+  const [reattemptCount, setReattemptCount] = useState('1');
   const [availableQuestions, setAvailableQuestions] = useState<Question[]>([]);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<Array<{ questionId: string; points: number }>>([]);
   const [questionSearch, setQuestionSearch] = useState('');
@@ -175,6 +178,7 @@ export default function ContainerManager({
           startDate,
           dueDate,
           durationMinutes: isTimed && Number(durationMinutes) > 0 ? Number(durationMinutes) : undefined,
+          maxAttempts: allowReattempts ? 1 + Math.max(1, Math.min(49, Math.floor(Number(reattemptCount) || 1))) : 1,
           questions: selectedQuestionIds
         })
       });
@@ -218,7 +222,8 @@ export default function ContainerManager({
           title: editingAssessment.title,
           instructions: editingAssessment.instructions,
           maxPoints: editingAssessment.maxPoints,
-          dueDate: editingAssessment.dueDate
+          dueDate: editingAssessment.dueDate,
+          maxAttempts: editingAssessment.maxAttempts ?? 1
         })
       });
 
@@ -300,6 +305,8 @@ export default function ContainerManager({
     setAssessmentName('');
     setInstructions('Solve the programming challenges provided. Test your solution thoroughly before final submission.');
     setMaxMarks('100');
+    setAllowReattempts(false);
+    setReattemptCount('1');
     setSelectedQuestionIds([]);
   };
 
@@ -405,6 +412,15 @@ export default function ContainerManager({
                               ? ` (Any ${asg.requiredQuestionsCount})`
                               : ''}
                           </span>
+                          {(asg.maxAttempts || 1) > 1 && (
+                            <>
+                              <span className="text-slate-300 dark:text-slate-600">•</span>
+                              <span className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                                <RotateCcw size={11} />
+                                {(asg.maxAttempts || 1) - 1} Re-attempt{(asg.maxAttempts || 1) - 1 === 1 ? '' : 's'} ({asg.maxAttempts} Attempts)
+                              </span>
+                            </>
+                          )}
                         </div>
                         {asg.instructions && (
                           <p className="text-xs xl:text-sm text-slate-600 dark:text-slate-400 line-clamp-1 mt-1.5">
@@ -618,6 +634,37 @@ export default function ContainerManager({
                   )}
                 </div>
 
+                {/* Allow Re-attempts */}
+                <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 cursor-pointer">
+                      <RotateCcw size={13} className="text-indigo-500" />
+                      <span>Allow Re-attempts (Set Attempt Count)</span>
+                    </label>
+                    <input
+                      type="checkbox"
+                      checked={allowReattempts}
+                      onChange={e => setAllowReattempts(e.target.checked)}
+                      className="w-4 h-4 rounded accent-indigo-600 cursor-pointer"
+                    />
+                  </div>
+                  {allowReattempts && (
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200 dark:border-slate-700">
+                      <span className="text-slate-600 dark:text-slate-400">
+                        Extra Re-attempts (Total {1 + Math.max(1, Math.min(49, Math.floor(Number(reattemptCount) || 1)))} Attempts):
+                      </span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="49"
+                        value={reattemptCount}
+                        onChange={e => setReattemptCount(e.target.value)}
+                        className="w-16 px-2 py-1 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-white text-center"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {/* Problem Selection */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
@@ -762,6 +809,24 @@ export default function ContainerManager({
                       onChange={e => setEditingAssessment({ ...editingAssessment, maxPoints: Number(e.target.value) })}
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold uppercase text-slate-700 dark:text-slate-300 block mb-1">
+                    Allowed Total Attempts (1 = No Re-attempts, 2 = 1 Re-attempt, etc.)
+                  </label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="50"
+                    value={editingAssessment.maxAttempts ?? 1}
+                    onChange={e =>
+                      setEditingAssessment({
+                        ...editingAssessment,
+                        maxAttempts: Math.max(1, Math.min(50, Math.floor(Number(e.target.value) || 1)))
+                      })
+                    }
+                  />
                 </div>
 
                 <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">

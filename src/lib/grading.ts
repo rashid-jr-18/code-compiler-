@@ -23,9 +23,14 @@ const canonicalQuestionId = (id: string): string => String(id || '').replace(/^q
 export function computeAggregatedAssignmentScore(
   assignmentId: string,
   learnerId: string,
-  assignment?: Assignment
+  assignment?: Assignment,
+  attemptNumber?: number
 ): number {
-  const submissions = db.getSubmissionsByAssignmentAndLearner(assignmentId, learnerId);
+  const allSubmissions = db.getSubmissionsByAssignmentAndLearner(assignmentId, learnerId);
+  const submissions =
+    typeof attemptNumber === 'number' && attemptNumber >= 1
+      ? allSubmissions.filter(s => (s.attemptNumber ?? 1) === attemptNumber)
+      : allSubmissions;
   if (submissions.length === 0) return 0;
 
   const latestByQuestion = new Map<string, AuthoritativeSubmission>();
@@ -111,9 +116,18 @@ export async function gradeSubmission(
   learnerId: string,
   sourceCode: string,
   languageId: number,
-  options?: { finalize?: boolean }
+  options?: { finalize?: boolean; attemptNumber?: number }
 ): Promise<GradingResult> {
   const shouldFinalize = options?.finalize !== false;
+  const alBefore = db.ensureAssignmentLearner(assignmentId, learnerId);
+  const existingUsed =
+    typeof alBefore?.attemptsUsed === 'number' && alBefore.attemptsUsed >= 0
+      ? Math.floor(alBefore.attemptsUsed)
+      : 0;
+  const activeAttempt =
+    options?.attemptNumber && options.attemptNumber >= 1
+      ? Math.floor(options.attemptNumber)
+      : existingUsed + 1;
   const question = db.getQuestionById(questionId);
   if (!question) {
     throw new Error(`Question with ID ${questionId} not found`);
@@ -208,19 +222,21 @@ export async function gradeSubmission(
           languageId,
           status: 'Compilation Error',
           score: 0,
+          attemptNumber: activeAttempt,
           submittedAt: new Date().toISOString(),
           testResults: allResults
         };
 
         db.createSubmission(submission);
 
-        const aggregatedScore = computeAggregatedAssignmentScore(assignmentId, learnerId, assignment);
+        const aggregatedScore = computeAggregatedAssignmentScore(assignmentId, learnerId, assignment, activeAttempt);
         const assessmentMax = Number(assignment?.maxPoints) || 100;
         const al = db.ensureAssignmentLearner(assignmentId, learnerId);
         if (al) {
           db.updateAssignmentLearner(al.id, {
             status: shouldFinalize ? 'SUBMITTED' : al.status === 'SUBMITTED' ? 'SUBMITTED' : 'IN_PROGRESS',
             score: aggregatedScore,
+            attemptsUsed: shouldFinalize ? Math.max(existingUsed + 1, activeAttempt) : existingUsed,
             reviewed: false,
             exported: false
           });
@@ -304,6 +320,7 @@ export async function gradeSubmission(
     languageId,
     status: overallStatus,
     score: totalScore,
+    attemptNumber: activeAttempt,
     submittedAt: new Date().toISOString(),
     testResults
   };
@@ -311,13 +328,14 @@ export async function gradeSubmission(
 
   // 4. Update AssignmentLearner state locally
   // NOTICE: Does NOT call Brightspace grade passback!
-  const aggregatedScore = computeAggregatedAssignmentScore(assignmentId, learnerId, assignment);
+  const aggregatedScore = computeAggregatedAssignmentScore(assignmentId, learnerId, assignment, activeAttempt);
   const assessmentMax = Number(assignment?.maxPoints) || 100;
   const al = db.ensureAssignmentLearner(assignmentId, learnerId);
   if (al) {
     db.updateAssignmentLearner(al.id, {
       status: shouldFinalize ? 'SUBMITTED' : al.status === 'SUBMITTED' ? 'SUBMITTED' : 'IN_PROGRESS',
       score: aggregatedScore,
+      attemptsUsed: shouldFinalize ? Math.max(existingUsed + 1, activeAttempt) : existingUsed,
       reviewed: false,
       exported: false
     });

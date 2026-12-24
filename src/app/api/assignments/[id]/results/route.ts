@@ -49,6 +49,7 @@ export async function GET(
       id: assignment.id,
       title: assignment.title,
       maxPoints: assignment.maxPoints,
+      maxAttempts: assignment.maxAttempts ?? 1,
       courseId: assignment.courseId,
       dueDate: assignment.dueDate,
       lineItemUrl: assignment.lineItemUrl

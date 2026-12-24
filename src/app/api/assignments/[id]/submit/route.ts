@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
 import { gradeSubmission, computeAggregatedAssignmentScore } from '@/lib/grading';
-import { getEffectiveDueDateInfo } from '@/lib/utils';
+import { getEffectiveDueDateInfo, getAttemptSummary } from '@/lib/utils';
 
 interface BatchSubmissionItem {
   questionId: string;
@@ -38,6 +38,22 @@ export async function POST(
       return NextResponse.json({ error: 'Assessment is closed: Due date has passed' }, { status: 400 });
     }
 
+    const attemptSummary = getAttemptSummary(assignment, learnerRecord);
+    const isAlreadyFinalized =
+      learnerRecord.status === 'SUBMITTED' ||
+      learnerRecord.status === 'REVIEWED' ||
+      learnerRecord.status === 'EXPORTED';
+
+    if (isAlreadyFinalized && !attemptSummary.canReattempt) {
+      return NextResponse.json(
+        {
+          error: `Maximum attempts reached (${attemptSummary.attemptsUsed}/${attemptSummary.maxAttempts}). No re-attempts remaining.`
+        },
+        { status: 403 }
+      );
+    }
+
+    const currentAttemptNumber = attemptSummary.attemptsUsed + 1;
     const shouldFinalize = finalize !== false;
 
     // Multi-question assessment batch submission & finalization
@@ -55,12 +71,14 @@ export async function POST(
           user.id,
           item.sourceCode,
           Number(item.languageId),
-          { finalize: false }
+          { finalize: false, attemptNumber: currentAttemptNumber }
         );
         perQuestionResults.push({ questionId: item.questionId, ...res });
       }
 
-      const existingSubs = db.getSubmissionsByAssignmentAndLearner(assignmentId, user.id);
+      const existingSubs = db
+        .getSubmissionsByAssignmentAndLearner(assignmentId, user.id)
+        .filter(s => (s.attemptNumber ?? 1) === currentAttemptNumber);
       if (validItems.length === 0 && existingSubs.length === 0) {
         return NextResponse.json(
           { error: 'Please write or save a solution for at least one problem before finishing.' },
@@ -68,19 +86,25 @@ export async function POST(
         );
       }
 
-      const overallScore = computeAggregatedAssignmentScore(assignmentId, user.id, assignment);
+      const overallScore = computeAggregatedAssignmentScore(
+        assignmentId,
+        user.id,
+        assignment,
+        currentAttemptNumber
+      );
       const overallMaxScore = Number(assignment.maxPoints) || 100;
 
+      let updatedLearnerRecord = learnerRecord;
       if (shouldFinalize) {
-        const al = db.ensureAssignmentLearner(assignmentId, user.id);
-        if (al) {
-          db.updateAssignmentLearner(al.id, {
-            status: 'SUBMITTED',
-            score: overallScore,
-            reviewed: false,
-            exported: false,
-          });
-        }
+        const nextUsed = Math.max(attemptSummary.attemptsUsed + 1, currentAttemptNumber);
+        const updated = db.updateAssignmentLearner(learnerRecord.id, {
+          status: 'SUBMITTED',
+          score: overallScore,
+          attemptsUsed: nextUsed,
+          reviewed: false,
+          exported: false,
+        });
+        if (updated) updatedLearnerRecord = updated;
         const session = db.getProctoringSession(assignmentId, user.id);
         if (session && session.status === 'IN_PROGRESS') {
           db.updateProctoringSessionStatus(session.id, 'COMPLETED');
@@ -97,6 +121,7 @@ export async function POST(
           message: shouldFinalize
             ? 'Assessment submitted and graded locally. Grade pending faculty review.'
             : 'Problem solutions saved and evaluated locally.',
+          learnerRecord: updatedLearnerRecord,
           result: {
             ...(lastRes || {}),
             score: overallScore,
@@ -127,7 +152,7 @@ export async function POST(
       user.id,
       sourceCode,
       Number(languageId),
-      { finalize: shouldFinalize }
+      { finalize: shouldFinalize, attemptNumber: currentAttemptNumber }
     );
 
     if (shouldFinalize) {
@@ -137,11 +162,14 @@ export async function POST(
       }
     }
 
+    const updatedLearnerRecord = db.getAssignmentLearner(assignmentId, user.id) || learnerRecord;
+
     return NextResponse.json({
       success: true,
       message: shouldFinalize
         ? 'Submission evaluated and recorded locally. Grade pending faculty review.'
         : 'Problem solution saved & graded! Continue or finish the assessment.',
+      learnerRecord: updatedLearnerRecord,
       result: gradingResult
     }, { status: 201 });
   } catch (error) {

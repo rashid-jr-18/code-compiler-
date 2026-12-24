@@ -61,12 +61,18 @@ export async function PATCH(
 
   try {
     const body = await request.json();
-    const { title, instructions, maxPoints, startDate, dueDate, status } = body;
+    const { title, instructions, maxPoints, maxAttempts, startDate, dueDate, status } = body;
 
     const updates: Record<string, unknown> = {};
     if (title !== undefined) updates.title = title.trim();
     if (instructions !== undefined) updates.instructions = instructions.trim();
     if (maxPoints !== undefined) updates.maxPoints = Number(maxPoints);
+    if (maxAttempts !== undefined) {
+      const parsedAttempts = Number(maxAttempts);
+      if (Number.isFinite(parsedAttempts) && parsedAttempts >= 1) {
+        updates.maxAttempts = Math.min(50, Math.floor(parsedAttempts));
+      }
+    }
     if (startDate !== undefined) updates.startDate = startDate ? new Date(startDate).toISOString() : undefined;
     if (dueDate !== undefined) updates.dueDate = new Date(dueDate).toISOString();
     if (status !== undefined) updates.status = status;

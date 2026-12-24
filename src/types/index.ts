@@ -426,6 +426,8 @@ export interface AssignmentLearner {
   extendedDueDate?: string;
   dueDateExtendedBy?: string;
   dueDateExtendedAt?: string;
+  attemptsUsed?: number;
+  extraAttemptsGranted?: number;
   learner?: User;
   createdAt?: Date | string;
   updatedAt?: Date | string;
@@ -450,6 +452,7 @@ export interface Assignment {
   instructions: string;
   maxPoints: number;
   requiredQuestionsCount?: number; // Attempt any K of N questions (Best K scored; undefined = all required)
+  maxAttempts?: number; // Total allowed attempts (1 = no re-attempts; undefined defaults to 1)
   startDate?: Date | string;
   dueDate: Date | string;
   durationMinutes?: number; // Timed assessment duration in minutes (e.g. 30, 45, 60)
@@ -473,6 +476,7 @@ export interface AuthoritativeSubmission {
   languageId: number;
   status: string;
   score: number;
+  attemptNumber?: number;
   submittedAt: Date | string;
   testResults: TestResult[];
 }

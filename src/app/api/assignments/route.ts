@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
       instructions,
       maxPoints,
       requiredQuestionsCount,
+      maxAttempts,
       startDate,
       dueDate,
       durationMinutes,
@@ -98,6 +99,12 @@ export async function POST(request: NextRequest) {
         ? Math.floor(parsedReqCount)
         : undefined;
 
+    const parsedMaxAttempts = Number(maxAttempts);
+    const cleanMaxAttempts =
+      Number.isFinite(parsedMaxAttempts) && parsedMaxAttempts >= 1
+        ? Math.min(50, Math.floor(parsedMaxAttempts))
+        : 1;
+
     const assignment = db.createAssignment(
       {
         containerId: containerId?.trim() || undefined,
@@ -106,6 +113,7 @@ export async function POST(request: NextRequest) {
         instructions: instructions.trim(),
         maxPoints: Number(maxPoints) > 0 ? Number(maxPoints) : 100,
         requiredQuestionsCount: cleanRequiredQuestionsCount,
+        maxAttempts: cleanMaxAttempts,
         startDate: startDate ? new Date(startDate).toISOString() : undefined,
         dueDate: new Date(dueDate).toISOString(),
         durationMinutes: durationMinutes && Number(durationMinutes) > 0 ? Number(durationMinutes) : undefined,

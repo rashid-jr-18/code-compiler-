@@ -10,7 +10,7 @@ import {
   PROCTORING_LIFECYCLE_EVENTS,
   PROCTORING_SOFT_ATTENTION_EVENTS,
 } from '@/types';
-import { getEffectiveDueDateInfo } from '@/lib/utils';
+import { getEffectiveDueDateInfo, getAttemptSummary } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { 
   CheckCircle2, 
@@ -79,6 +79,7 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [lineItemUrl, setLineItemUrl] = useState<string | undefined>(assignment.lineItemUrl);
   const [assignmentDueDate, setAssignmentDueDate] = useState<Date | string>(assignment.dueDate);
+  const [assignmentMaxAttempts, setAssignmentMaxAttempts] = useState<number>(assignment.maxAttempts ?? 1);
   const [isSyncingRoster, setIsSyncingRoster] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'NOT_SUBMITTED' | 'SUBMITTED' | 'EXTENDED'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -125,6 +126,9 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
       }
       if (data.assignment?.dueDate) {
         setAssignmentDueDate(data.assignment.dueDate);
+      }
+      if (typeof data.assignment?.maxAttempts === 'number') {
+        setAssignmentMaxAttempts(data.assignment.maxAttempts);
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error fetching results');
@@ -270,7 +274,12 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
   };
 
   const handleResetAttempt = async (item: ResultItem) => {
-    if (!window.confirm(`Are you sure you want to allow "${item.learner?.name}" to rewrite the exam? This will clear their current score and submission so they can take the assessment again.`)) {
+    const attemptInfo = getAttemptSummary({ maxAttempts: assignmentMaxAttempts }, item);
+    if (
+      !window.confirm(
+        `Allow "${item.learner?.name}" to re-attempt this assessment?\n\nAttempts used so far: ${attemptInfo.attemptsUsed}/${attemptInfo.maxAttempts}.\nThis will reset their active lock & score so they can take it again.`
+      )
+    ) {
       return;
     }
 
@@ -453,6 +462,12 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
               <Calendar size={11} />
               Due: {!Number.isNaN(globalDueDateObj.getTime()) ? globalDueDateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}
               {isGlobalPastDue && ' (Past Due)'}
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800">
+              <RotateCcw size={11} />
+              {assignmentMaxAttempts > 1
+                ? `${assignmentMaxAttempts - 1} Re-attempt${assignmentMaxAttempts - 1 === 1 ? '' : 's'} (${assignmentMaxAttempts} Total Attempts)`
+                : '1 Attempt Only'}
             </span>
             {lineItemUrl ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full" title={lineItemUrl}>
@@ -664,6 +679,7 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
                   assignmentDueDate,
                   item.extendedDueDate
                 );
+                const attemptInfo = getAttemptSummary({ maxAttempts: assignmentMaxAttempts }, item);
                 const isSelected = selectedIds.includes(item.id);
 
                 return (
@@ -709,6 +725,14 @@ export default function FacultyResults({ assignment, onBack, isDirectLaunch = fa
                       }`}>
                         {item.status}
                       </span>
+                      <div className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        Attempts: <strong>{attemptInfo.attemptsUsed}/{attemptInfo.maxAttempts}</strong>
+                        {attemptInfo.attemptsRemaining > 0 && isSubmitted && (
+                          <span className="text-indigo-600 dark:text-indigo-400 ml-1">
+                            ({attemptInfo.attemptsRemaining} left)
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     {/* Score */}

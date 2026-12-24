@@ -3,9 +3,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Assignment, Course } from '@/types';
-import { getEffectiveDueDateInfo } from '@/lib/utils';
+import { getEffectiveDueDateInfo, getAttemptSummary } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { FileCode, Calendar, Clock, CheckCircle, ArrowRight, BookOpen, AlertCircle } from 'lucide-react';
+import { FileCode, Calendar, CheckCircle, ArrowRight, BookOpen, AlertCircle, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface LearnerAssignmentsProps {
@@ -96,12 +96,43 @@ export default function LearnerAssignments({
               asg.dueDate,
               learnerRecord?.extendedDueDate
             );
+            const attemptSummary = getAttemptSummary(asg, learnerRecord);
+            const canReattemptNow = isSubmitted && attemptSummary.canReattempt && !isPastDue;
             const isLockedPastDue = !isSubmitted && isPastDue;
+            const isDisabledCard = isLockedPastDue || (isSubmitted && !canReattemptNow);
+
+            const handleStartOrRetake = async () => {
+              if (!canReattemptNow) {
+                onSelectAssignment(asg);
+                return;
+              }
+              const toastId = toast.loading(`Starting attempt ${attemptSummary.attemptsUsed + 1} of ${attemptSummary.maxAttempts}...`);
+              try {
+                const res = await fetch(`/compiler/api/assignments/${asg.id}/retake`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-user-id': learnerId,
+                    'x-user-role': 'LEARNER'
+                  }
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || 'Unable to start re-attempt');
+                toast.success(data.message || 'New attempt started!', { id: toastId });
+                const updatedAsg: Assignment = data.record
+                  ? { ...asg, learners: [data.record] }
+                  : asg;
+                setAssignments(prev => prev.map(a => (a.id === asg.id ? updatedAsg : a)));
+                onSelectAssignment(updatedAsg);
+              } catch (err: unknown) {
+                toast.error(err instanceof Error ? err.message : 'Unable to start re-attempt', { id: toastId });
+              }
+            };
 
             return (
               <motion.div
                 key={asg.id}
-                whileHover={!isLockedPastDue ? { y: -2 } : {}}
+                whileHover={!isDisabledCard ? { y: -2 } : {}}
                 className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm transition-all"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -121,6 +152,11 @@ export default function LearnerAssignments({
                       ) : (
                         <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                           {isExtended ? 'Extended' : 'Assigned'}
+                        </span>
+                      )}
+                      {canReattemptNow && (
+                        <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1">
+                          <RotateCcw size={11} /> {attemptSummary.attemptsRemaining} Re-attempt{attemptSummary.attemptsRemaining === 1 ? '' : 's'} Left
                         </span>
                       )}
                     </div>
@@ -144,17 +180,38 @@ export default function LearnerAssignments({
                       <div>
                         Max Marks: <span className="font-semibold text-slate-900 dark:text-white">{asg.maxPoints} pts</span>
                       </div>
+                      {attemptSummary.maxAttempts > 1 && (
+                        <div className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-semibold">
+                          <RotateCcw size={12} />
+                          <span>Attempts: {attemptSummary.attemptsUsed}/{attemptSummary.maxAttempts}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
                   <div>
                     <Button
-                      onClick={() => onSelectAssignment(asg)}
-                      disabled={isLockedPastDue}
-                      className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 text-white rounded-lg shadow-sm font-medium flex items-center gap-2"
+                      onClick={handleStartOrRetake}
+                      disabled={isDisabledCard}
+                      className={`w-full sm:w-auto text-white rounded-lg shadow-sm font-medium flex items-center gap-2 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 ${
+                        canReattemptNow ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-blue-600 hover:bg-blue-700'
+                      }`}
                     >
-                      <span>{isSubmitted ? 'Review / Resubmit' : isLockedPastDue ? 'Closed (Past Due)' : 'Solve Assessment'}</span>
-                      {!isLockedPastDue && <ArrowRight size={15} />}
+                      {canReattemptNow ? (
+                        <>
+                          <RotateCcw size={14} />
+                          <span>Re-attempt ({attemptSummary.attemptsRemaining} Left)</span>
+                        </>
+                      ) : isSubmitted ? (
+                        <span>Completed ({attemptSummary.attemptsUsed}/{attemptSummary.maxAttempts})</span>
+                      ) : isLockedPastDue ? (
+                        <span>Closed (Past Due)</span>
+                      ) : (
+                        <>
+                          <span>{attemptSummary.attemptsUsed > 0 ? `Continue Attempt ${attemptSummary.attemptsUsed + 1}` : 'Solve Assessment'}</span>
+                          <ArrowRight size={15} />
+                        </>
+                      )}
                     </Button>
                   </div>
                 </div>

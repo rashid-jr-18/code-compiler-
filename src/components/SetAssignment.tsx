@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { Question, Course, CourseMember } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input, TextArea } from '@/components/ui/input';
-import { PlusCircle, Calendar, Clock, CheckSquare, Square, Users, BookOpen, Save, Award, Search, Filter, X, Shield, ShieldAlert, Camera, Monitor, AlertTriangle, Lock, ChevronDown, Upload } from 'lucide-react';
+import { PlusCircle, Calendar, Clock, CheckSquare, Square, Users, BookOpen, Save, Award, Search, Filter, X, Shield, ShieldAlert, Camera, Monitor, AlertTriangle, Lock, ChevronDown, Upload, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import BulkProblemImportModal from '@/components/BulkProblemImportModal';
 import { useQuestionStore } from '@/store/questionStore';
@@ -42,6 +42,8 @@ export default function SetAssignment({
   });
   const [isTimed, setIsTimed] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState('60');
+  const [allowReattempts, setAllowReattempts] = useState(false);
+  const [reattemptCount, setReattemptCount] = useState('1');
   const { questions: storeQuestions, addQuestion } = useQuestionStore();
   const [availableQuestions, setAvailableQuestions] = useState<Question[]>(() => storeQuestions || []);
   const [selectedQuestions, setSelectedQuestions] = useState<Array<{ questionId: string; points: number; allowedLanguages?: number[] }>>([]);
@@ -285,6 +287,7 @@ export default function SetAssignment({
             effectiveRequiredCount < selectedQuestions.length ? effectiveRequiredCount : undefined,
           dueDate: new Date(dueDate).toISOString(),
           durationMinutes: isTimed && Number(durationMinutes) > 0 ? Number(durationMinutes) : undefined,
+          maxAttempts: allowReattempts ? 1 + Math.max(1, Math.min(49, Math.floor(Number(reattemptCount) || 1))) : 1,
           questions: selectedQuestions,
           learnerIds: enrolledLearners.map(l => l.userId),
           proctoringConfig: {
@@ -444,6 +447,62 @@ export default function SetAssignment({
                       ⏱️ Once the student starts, the timer counts down live and automatically evaluates and submits when time expires.
                     </p>
                   </div>
+                )}
+              </div>
+
+              {/* Allow Re-attempts & Count */}
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 cursor-pointer">
+                    <RotateCcw size={13} className="text-indigo-500" />
+                    <span>Allow Student Re-attempts</span>
+                  </label>
+                  <input
+                    type="checkbox"
+                    checked={allowReattempts}
+                    onChange={e => setAllowReattempts(e.target.checked)}
+                    className="w-4 h-4 rounded accent-indigo-600 cursor-pointer"
+                  />
+                </div>
+
+                {allowReattempts ? (
+                  <div className="mt-2.5 p-2.5 rounded-lg bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900/40 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-700 dark:text-slate-300">Re-attempt Count:</span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 5].map(cnt => (
+                          <button
+                            key={cnt}
+                            type="button"
+                            onClick={() => setReattemptCount(String(cnt))}
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                              Number(reattemptCount) === cnt
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                            }`}
+                          >
+                            {cnt}
+                          </button>
+                        ))}
+                        <input
+                          type="number"
+                          min="1"
+                          max="49"
+                          value={reattemptCount}
+                          onChange={e => setReattemptCount(e.target.value)}
+                          className="w-14 px-2 py-0.5 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-white text-center"
+                          title="Extra re-attempts allowed after initial attempt"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-indigo-700 dark:text-indigo-300">
+                      Students get <strong>{1 + Math.max(1, Math.min(49, Math.floor(Number(reattemptCount) || 1)))} total attempts</strong> (1 initial + {Math.max(1, Math.min(49, Math.floor(Number(reattemptCount) || 1)))} re-attempt{Math.max(1, Math.min(49, Math.floor(Number(reattemptCount) || 1))) === 1 ? '' : 's'}) before due date.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                    Single attempt only (1 submission; instructor can still manually grant a re-attempt in Results).
+                  </p>
                 )}
               </div>
             </div>

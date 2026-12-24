@@ -3,13 +3,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Editor } from '@monaco-editor/react';
 import { motion } from 'framer-motion';
-import { Assignment, Language, ProctoringEventType, Question } from '@/types';
+import { Assignment, AssignmentLearner, Language, ProctoringEventType, Question } from '@/types';
 import { sampleQuestions } from '@/store/questionStore';
 import { Button } from '@/components/ui/button';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useTheme } from '@/components/ThemeProvider';
 import { getMonacoLanguage, LANGUAGES, getLanguageById } from '@/config/languages';
-import { isDataScienceQuestion as checkDataScienceQuestion } from '@/lib/utils';
+import { isDataScienceQuestion as checkDataScienceQuestion, getEffectiveDueDateInfo, getAttemptSummary } from '@/lib/utils';
 import { 
   ArrowLeft, 
   Play, 
@@ -35,7 +35,8 @@ import {
   Trash2,
   LogOut,
   Layers,
-  Monitor
+  Monitor,
+  RotateCcw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useEditorPreferences, getEffectiveEditorTheme } from '@/hooks/useEditorPreferences';
@@ -118,6 +119,14 @@ export default function LearnerAssignmentSolver({
   const [webModeView, setWebModeView] = useState<'code' | 'preview' | 'split'>('code');
   const [isOutputDrawerOpen, setIsOutputDrawerOpen] = useState(false);
   const [solverPaneMode, setSolverPaneMode] = useState<'split' | 'left' | 'right'>('split');
+  const [learnerRecordState, setLearnerRecordState] = useState<AssignmentLearner | undefined>(() =>
+    assignment.learners?.find(l => l.learnerId === learnerId) || assignment.learners?.[0]
+  );
+  const [isStartingRetake, setIsStartingRetake] = useState(false);
+
+  useEffect(() => {
+    setLearnerRecordState(assignment.learners?.find(l => l.learnerId === learnerId) || assignment.learners?.[0]);
+  }, [assignment.id, assignment.learners, learnerId]);
 
   const currentAssignmentQuestion = assignment.questions?.[activeQuestionIndex];
 
@@ -573,6 +582,9 @@ SELECT * FROM table_name;
         return;
       }
 
+      if (data.learnerRecord) {
+        setLearnerRecordState(data.learnerRecord);
+      }
       setLatestScore(resultScore);
       setSubmissionFeedback({
         ...data.result,
@@ -683,6 +695,9 @@ SELECT * FROM table_name;
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Final submission failed');
 
+      if (data.learnerRecord) {
+        setLearnerRecordState(data.learnerRecord);
+      }
       const finalScore = data.result?.overallScore ?? data.result?.score ?? 0;
       const finalMax = data.result?.overallMaxScore ?? assignment.maxPoints ?? 100;
       setLatestScore(finalScore);
@@ -939,6 +954,9 @@ SELECT * FROM table_name;
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Auto-submission failed');
 
+      if (data.learnerRecord) {
+        setLearnerRecordState(data.learnerRecord);
+      }
       const finalScore = data.result?.overallScore ?? data.result?.score ?? 0;
       const finalMax = data.result?.overallMaxScore ?? data.result?.maxScore ?? assignment.maxPoints ?? 100;
       setLatestScore(finalScore);
@@ -1529,9 +1547,63 @@ SELECT * FROM table_name;
     </div>
   );
 
-  const myRecord = assignment.learners?.find(l => l.learnerId === learnerId) || assignment.learners?.[0];
+  const myRecord = learnerRecordState || assignment.learners?.find(l => l.learnerId === learnerId) || assignment.learners?.[0];
   const isAlreadySubmitted = (myRecord?.status === 'SUBMITTED' || myRecord?.status === 'REVIEWED' || myRecord?.status === 'EXPORTED');
+  const attemptSummary = getAttemptSummary(assignment, myRecord);
+  const dueDateInfo = getEffectiveDueDateInfo(assignment.dueDate, myRecord?.extendedDueDate);
+  const canRetakeNow = attemptSummary.canReattempt && !dueDateInfo.isPastDue;
   const isFinished = isAlreadySubmitted || Boolean(submissionFeedback);
+
+  const handleRetakeAssessment = async () => {
+    setIsStartingRetake(true);
+    const toastId = toast.loading(`Starting attempt ${attemptSummary.attemptsUsed + 1} of ${attemptSummary.maxAttempts}...`);
+    try {
+      const res = await fetch(`/compiler/api/assignments/${assignment.id}/retake`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': learnerId,
+          'x-user-role': 'LEARNER'
+        }
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Unable to start re-attempt');
+      }
+
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(timerStorageKey);
+      }
+      codeDraftsRef.current = {};
+      editedQuestionsRef.current = {};
+      setSavedQuestionStates({});
+      setRunningOverallScore(null);
+      setLatestScore(null);
+      setSubmissionFeedback(null);
+      setRunOutput(null);
+      setActiveQuestionIndex(0);
+      const firstQ = assignment.questions?.[0]?.question;
+      const langId = selectedLanguageRef.current?.id || 71;
+      setCode(getStarterCodeForAssignment(firstQ?.title, langId));
+      if (isTimed) {
+        setTimeRemaining(durationSeconds);
+        warned5MinRef.current = false;
+        warned1MinRef.current = false;
+        setHasStartedExam(!isSecurityEnabled && !isTimed);
+      }
+      if (isSecurityEnabled) {
+        setIsPreCheckDone(false);
+      }
+      if (data.record) {
+        setLearnerRecordState(data.record);
+      }
+      toast.success(data.message || 'New attempt ready!', { id: toastId });
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to start re-attempt', { id: toastId });
+    } finally {
+      setIsStartingRetake(false);
+    }
+  };
 
   if (isFinished) {
     const finalScore = latestScore ?? submissionFeedback?.score ?? myRecord?.score ?? 0;
@@ -1559,14 +1631,22 @@ SELECT * FROM table_name;
         </div>
 
         <div className="space-y-2">
-          <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
-            Assessment Completed & Locked
+          <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
+            canRetakeNow
+              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700'
+              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+          }`}>
+            {canRetakeNow
+              ? `Attempt ${attemptSummary.attemptsUsed} of ${attemptSummary.maxAttempts} • ${attemptSummary.attemptsRemaining} Re-attempt${attemptSummary.attemptsRemaining === 1 ? '' : 's'} Left`
+              : `Assessment Completed & Locked (${attemptSummary.attemptsUsed}/${attemptSummary.maxAttempts} Attempts)`}
           </span>
           <h2 className="text-2xl font-black text-slate-900 dark:text-white">
             Your assessment &quot;{assignment.title}&quot; is submitted!
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
-            Your solution and test scores have been securely submitted to your instructor. The examination session is now closed.
+            {canRetakeNow
+              ? `Your score for Attempt ${attemptSummary.attemptsUsed} has been saved. You can re-attempt this assessment to improve your score (${attemptSummary.attemptsRemaining} re-attempt${attemptSummary.attemptsRemaining === 1 ? '' : 's'} remaining).`
+              : 'Your solution and test scores have been securely submitted to your instructor. The examination session is now closed.'}
           </p>
         </div>
 
@@ -1579,9 +1659,9 @@ SELECT * FROM table_name;
           </div>
           <div className="h-10 w-px bg-slate-200 dark:bg-slate-800" />
           <div>
-            <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Status</p>
+            <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Attempts</p>
             <p className="text-base font-bold text-slate-900 dark:text-white mt-1">
-              SUBMITTED
+              {attemptSummary.attemptsUsed} / {attemptSummary.maxAttempts}
             </p>
           </div>
           {submissionFeedback && (
@@ -1597,11 +1677,30 @@ SELECT * FROM table_name;
           )}
         </div>
 
-        {/* Exit Assessment */}
-        <div className="pt-2 flex items-center justify-center">
+        {/* Exit or Retake Assessment */}
+        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+          {canRetakeNow && (
+            <Button
+              onClick={handleRetakeAssessment}
+              disabled={isStartingRetake}
+              className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <RotateCcw size={15} />
+              <span>
+                {isStartingRetake
+                  ? 'Starting...'
+                  : `Retake Assessment (Attempt ${attemptSummary.attemptsUsed + 1}/${attemptSummary.maxAttempts})`}
+              </span>
+            </Button>
+          )}
           <Button
             onClick={handleExitCourse}
-            className="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+            variant={canRetakeNow ? 'outline' : 'default'}
+            className={`px-8 py-2.5 font-semibold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer ${
+              canRetakeNow
+                ? 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                : 'bg-blue-600 hover:bg-blue-700 text-white'
+            }`}
           >
             <LogOut size={15} />
             <span>Exit Assessment</span>
@@ -1641,6 +1740,9 @@ SELECT * FROM table_name;
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Assessment • Total Marks: <strong>{assignment.maxPoints} pts</strong>
+              {attemptSummary.maxAttempts > 1 && (
+                <> • Attempt <strong>{Math.min(attemptSummary.maxAttempts, attemptSummary.attemptsUsed + 1)} of {attemptSummary.maxAttempts}</strong></>
+              )}
               {hasPartialChoiceRule && (
                 <>
                   {' '}• Attempt any <strong>{effectiveRequiredCount} of {assignment.questions?.length}</strong> (Best {effectiveRequiredCount} count)

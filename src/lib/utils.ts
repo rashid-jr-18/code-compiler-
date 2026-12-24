@@ -81,3 +81,49 @@ export function getEffectiveDueDateInfo(
     isPastDue
   };
 }
+
+/**
+ * Computes normalized attempt limits and remaining re-attempts for an assignment learner.
+ */
+export function getAttemptSummary(
+  assignment?: { maxAttempts?: number } | null,
+  learnerRecord?: {
+    status?: string;
+    attemptsUsed?: number;
+    extraAttemptsGranted?: number;
+  } | null
+): {
+  maxAttempts: number;
+  attemptsUsed: number;
+  attemptsRemaining: number;
+  canReattempt: boolean;
+  reattemptsAllowed: number;
+} {
+  const baseMax = Number(assignment?.maxAttempts);
+  const cleanBase = Number.isFinite(baseMax) && baseMax >= 1 ? Math.floor(baseMax) : 1;
+  const extra = Math.max(0, Math.floor(Number(learnerRecord?.extraAttemptsGranted) || 0));
+  const maxAttempts = cleanBase + extra;
+
+  const isSubmittedStatus =
+    learnerRecord?.status === 'SUBMITTED' ||
+    learnerRecord?.status === 'REVIEWED' ||
+    learnerRecord?.status === 'EXPORTED';
+
+  const recordedUsed = Number(learnerRecord?.attemptsUsed);
+  const attemptsUsed =
+    Number.isFinite(recordedUsed) && recordedUsed >= 0
+      ? Math.floor(recordedUsed)
+      : isSubmittedStatus
+      ? 1
+      : 0;
+
+  const attemptsRemaining = Math.max(0, maxAttempts - attemptsUsed);
+
+  return {
+    maxAttempts,
+    attemptsUsed,
+    attemptsRemaining,
+    canReattempt: isSubmittedStatus && attemptsRemaining > 0,
+    reattemptsAllowed: Math.max(0, cleanBase - 1)
+  };
+}

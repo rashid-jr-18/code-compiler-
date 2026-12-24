@@ -824,6 +824,7 @@ class PersistentDatabase {
         score: 0,
         reviewed: false,
         exported: false,
+        attemptsUsed: 0,
         learner: this.users.get(learnerId),
         createdAt: new Date().toISOString()
       };
@@ -859,6 +860,7 @@ class PersistentDatabase {
       score: 0,
       reviewed: false,
       exported: false,
+      attemptsUsed: 0,
       learner: this.users.get(learnerId),
       createdAt: new Date().toISOString()
     };
@@ -1020,6 +1022,20 @@ class PersistentDatabase {
       a => a.assignmentId === assignmentId && a.learnerId === learnerId
     );
     if (al) {
+      const assignment = this.assignments.get(assignmentId);
+      const baseMax = Math.max(1, Math.floor(Number(assignment?.maxAttempts) || 1));
+      const wasSubmitted =
+        al.status === 'SUBMITTED' || al.status === 'REVIEWED' || al.status === 'EXPORTED';
+      const used =
+        typeof al.attemptsUsed === 'number' && al.attemptsUsed >= 0
+          ? Math.floor(al.attemptsUsed)
+          : wasSubmitted
+          ? 1
+          : 0;
+      const existingExtra = Math.max(0, Math.floor(Number(al.extraAttemptsGranted) || 0));
+      const currentMax = baseMax + existingExtra;
+      const nextExtra = used >= currentMax ? used - currentMax + 1 : existingExtra;
+
       this.updateAssignmentLearner(al.id, {
         status: 'ASSIGNED',
         score: 0,
@@ -1028,7 +1044,9 @@ class PersistentDatabase {
         reviewedBy: undefined,
         exported: false,
         passbackStatus: undefined,
-        passbackError: undefined
+        passbackError: undefined,
+        attemptsUsed: used,
+        extraAttemptsGranted: nextExtra > 0 ? nextExtra : undefined
       });
     }
 
